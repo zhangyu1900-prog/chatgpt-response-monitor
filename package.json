@@ -1,0 +1,23 @@
+{
+  "name": "chatgpt-response-monitor",
+  "version": "0.1.0",
+  "description": "A lightweight Chrome extension that shows ChatGPT web response timing plus public IP risk metadata.",
+  "type": "module",
+  "license": "MIT",
+  "private": false,
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run test && node --check src/background.js && node --check src/content.js && node --check src/inpage-monitor.js && node --check src/popup.js"
+  },
+  "keywords": [
+    "chrome-extension",
+    "chatgpt",
+    "latency",
+    "response-time",
+    "ip-reputation"
+  ],
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  }
+}

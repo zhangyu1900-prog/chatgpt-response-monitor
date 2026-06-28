@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ChatGPT Response Monitor</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #161a1d;
+        background: #f8f8f4;
+      }
+      body {
+        width: 360px;
+        min-height: 480px;
+        margin: 0;
+        background: #f8f8f4;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px 10px;
+        border-bottom: 1px solid #deded7;
+      }
+      h1 {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.2;
+        letter-spacing: 0;
+      }
+      main {
+        display: grid;
+        gap: 14px;
+        padding: 14px 16px 16px;
+      }
+      button {
+        border: 1px solid #c9c9bf;
+        border-radius: 6px;
+        padding: 7px 10px;
+        color: #161a1d;
+        background: #ffffff;
+        font: inherit;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: #85877d;
+      }
+      .button-row {
+        display: flex;
+        gap: 8px;
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .metric,
+      .risk,
+      .history {
+        border: 1px solid #deded7;
+        border-radius: 8px;
+        background: #ffffff;
+      }
+      .metric {
+        padding: 10px;
+        min-width: 0;
+      }
+      .label {
+        color: #61645c;
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .value {
+        margin-top: 4px;
+        font-size: 14px;
+        font-weight: 700;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .risk {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        padding: 10px;
+      }
+      .risk .wide {
+        grid-column: span 2;
+      }
+      .history {
+        overflow: hidden;
+      }
+      .history-header,
+      .record {
+        display: grid;
+        grid-template-columns: 1.2fr 1fr 1fr;
+        gap: 8px;
+        align-items: center;
+      }
+      .history-header {
+        padding: 9px 10px;
+        color: #61645c;
+        background: #eeeeea;
+        font-size: 11px;
+      }
+      .record {
+        padding: 9px 10px;
+        border-top: 1px solid #ededE8;
+        font-size: 12px;
+      }
+      .record strong {
+        font-size: 12px;
+      }
+      .empty {
+        padding: 18px 10px;
+        color: #61645c;
+        font-size: 12px;
+        text-align: center;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          color: #f4f4ee;
+          background: #171a1d;
+        }
+        body {
+          background: #171a1d;
+        }
+        header {
+          border-bottom-color: #343932;
+        }
+        button,
+        .metric,
+        .risk,
+        .history {
+          color: #f4f4ee;
+          background: #202428;
+          border-color: #3b4039;
+        }
+        button:hover {
+          border-color: #777d72;
+        }
+        .label,
+        .history-header,
+        .empty {
+          color: #a6aaa0;
+        }
+        .history-header {
+          background: #292e32;
+        }
+        .record {
+          border-top-color: #343932;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>ChatGPT 响应监控</h1>
+      <div class="button-row">
+        <button type="button" id="refresh">刷新 IP</button>
+        <button type="button" id="clear">清空</button>
+      </div>
+    </header>
+    <main>
+      <section class="metrics" aria-label="统计">
+        <div class="metric">
+          <div class="label">平均总耗时</div>
+          <div class="value" id="avg-total">--</div>
+        </div>
+        <div class="metric">
+          <div class="label">中位数</div>
+          <div class="value" id="median-total">--</div>
+        </div>
+        <div class="metric">
+          <div class="label">最大值</div>
+          <div class="value" id="max-total">--</div>
+        </div>
+      </section>
+      <section class="risk" aria-label="IP 风险">
+        <div class="wide">
+          <div class="label">公网 IP</div>
+          <div class="value" id="ip">--</div>
+        </div>
+        <div>
+          <div class="label">欺诈评分</div>
+          <div class="value" id="score">--</div>
+        </div>
+        <div>
+          <div class="label">风险等级</div>
+          <div class="value" id="risk">--</div>
+        </div>
+        <div>
+          <div class="label">ISP</div>
+          <div class="value" id="isp">--</div>
+        </div>
+        <div>
+          <div class="label">代理/VPN/Tor</div>
+          <div class="value" id="flags">--</div>
+        </div>
+      </section>
+      <section class="history" aria-label="最近记录">
+        <div class="history-header">
+          <span>状态</span>
+          <span>首响</span>
+          <span>总耗时</span>
+        </div>
+        <div id="records"></div>
+      </section>
+    </main>
+    <script type="module" src="./popup.js"></script>
+  </body>
+</html>

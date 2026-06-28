@@ -1,0 +1,280 @@
+(() => {
+  const INPAGE_SOURCE = 'crm-inpage-monitor';
+  const CONTENT_SOURCE = 'crm-content';
+  const FIRST_BYTE_WAIT_MS = 30_000;
+  const LONG_RESPONSE_MS = 180_000;
+
+  let shadow = null;
+  let collapsed = false;
+  let refreshTimer = null;
+
+  injectInpageMonitor();
+  window.addEventListener('message', handleWindowMessage);
+  whenRootAvailable(createPanel);
+
+  function injectInpageMonitor() {
+    const script = document.createElement('script');
+    script.src = chrome.runtime.getURL('src/inpage-monitor.js');
+    script.async = false;
+    script.onload = () => script.remove();
+    whenRootAvailable(() => (document.documentElement || document.head).appendChild(script));
+  }
+
+  function handleWindowMessage(event) {
+    if (event.source !== window || event.data?.source !== INPAGE_SOURCE) {
+      return;
+    }
+
+    const { type, id, at, transport } = event.data;
+    if (!['started', 'firstByte', 'completed', 'failed'].includes(type) || !id) {
+      return;
+    }
+
+    chrome.runtime.sendMessage({
+      source: CONTENT_SOURCE,
+      type: 'CRM_RECORD_EVENT',
+      event: {
+        type,
+        id,
+        at,
+        transport,
+        endpointType: 'chatgpt',
+        errorKind: sanitizeErrorKind(event.data.errorKind)
+      }
+    });
+  }
+
+  function createPanel() {
+    if (document.getElementById('crm-overlay-host')) {
+      return;
+    }
+
+    const host = document.createElement('div');
+    host.id = 'crm-overlay-host';
+    host.style.all = 'initial';
+    document.documentElement.appendChild(host);
+
+    shadow = host.attachShadow({ mode: 'open' });
+    shadow.innerHTML = `
+      <style>
+        :host { all: initial; }
+        .panel {
+          position: fixed;
+          top: 14px;
+          right: 14px;
+          z-index: 2147483647;
+          width: 268px;
+          color: #f7f7f2;
+          background: rgba(24, 27, 30, 0.92);
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          border-radius: 8px;
+          box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
+          font: 12px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+          overflow: hidden;
+          backdrop-filter: blur(14px);
+        }
+        .topbar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+          padding: 8px 10px;
+          background: rgba(255, 255, 255, 0.08);
+        }
+        .title {
+          font-size: 12px;
+          font-weight: 650;
+          letter-spacing: 0;
+          white-space: nowrap;
+        }
+        .actions {
+          display: flex;
+          gap: 4px;
+        }
+        button {
+          width: 26px;
+          height: 26px;
+          border: 0;
+          border-radius: 6px;
+          color: #f7f7f2;
+          background: rgba(255, 255, 255, 0.12);
+          cursor: pointer;
+          font: inherit;
+        }
+        button:hover { background: rgba(255, 255, 255, 0.2); }
+        .body {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 8px;
+          padding: 10px;
+        }
+        .row {
+          min-width: 0;
+        }
+        .label {
+          color: rgba(247, 247, 242, 0.66);
+          font-size: 11px;
+          white-space: nowrap;
+        }
+        .value {
+          margin-top: 2px;
+          color: #ffffff;
+          font-size: 13px;
+          font-weight: 700;
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+        .wide { grid-column: span 2; }
+        .collapsed .body { display: none; }
+      </style>
+      <section class="panel" part="panel">
+        <div class="topbar">
+          <div class="title">ChatGPT 响应</div>
+          <div class="actions">
+            <button type="button" data-action="refresh" title="刷新 IP">R</button>
+            <button type="button" data-action="toggle" title="折叠">-</button>
+          </div>
+        </div>
+        <div class="body">
+          <div class="row">
+            <div class="label">首响</div>
+            <div class="value" data-field="firstByte">--</div>
+          </div>
+          <div class="row">
+            <div class="label">总耗时</div>
+            <div class="value" data-field="total">--</div>
+          </div>
+          <div class="row wide">
+            <div class="label">公网 IP</div>
+            <div class="value" data-field="ip">--</div>
+          </div>
+          <div class="row">
+            <div class="label">欺诈评分</div>
+            <div class="value" data-field="score">--</div>
+          </div>
+          <div class="row">
+            <div class="label">风险</div>
+            <div class="value" data-field="risk">--</div>
+          </div>
+        </div>
+      </section>
+    `;
+
+    shadow.querySelector('[data-action="toggle"]').addEventListener('click', () => {
+      collapsed = !collapsed;
+      shadow.querySelector('.panel').classList.toggle('collapsed', collapsed);
+      shadow.querySelector('[data-action="toggle"]').textContent = collapsed ? '+' : '-';
+    });
+
+    shadow.querySelector('[data-action="refresh"]').addEventListener('click', () => {
+      sendMessage({ type: 'CRM_REFRESH_IP' }).then(renderState).catch(() => {});
+    });
+
+    refreshOverlay();
+    refreshTimer = window.setInterval(refreshOverlay, 1_000);
+    window.addEventListener('pagehide', () => window.clearInterval(refreshTimer), { once: true });
+  }
+
+  async function refreshOverlay() {
+    try {
+      renderState(await sendMessage({ type: 'CRM_GET_STATE' }));
+    } catch {
+      window.clearInterval(refreshTimer);
+    }
+  }
+
+  function renderState(response) {
+    if (!shadow || !response?.state) {
+      return;
+    }
+
+    const state = response.state;
+    const latest = state.history?.at(-1) || null;
+    const latency = latest ? getLatency(latest) : null;
+    const ipRisk = state.ipRisk || {};
+
+    setField('firstByte', formatFirstByte(latency));
+    setField('total', formatTotal(latency));
+    setField('ip', ipRisk.ip || '--');
+    setField('score', ipRisk.fraudScore === null || ipRisk.fraudScore === undefined ? '评分暂不可用' : `${ipRisk.fraudScore}/100`);
+    setField('risk', ipRisk.riskLabel || '--');
+  }
+
+  function sendMessage(message) {
+    return chrome.runtime.sendMessage({ source: CONTENT_SOURCE, ...message });
+  }
+
+  function getLatency(record) {
+    const now = Date.now();
+    const firstByteMs = Number.isFinite(record.firstByteAt)
+      ? record.firstByteAt - record.startedAt
+      : null;
+    const totalEnd = record.completedAt ?? record.failedAt ?? null;
+    const totalMs = Number.isFinite(totalEnd) ? totalEnd - record.startedAt : now - record.startedAt;
+    const finished = record.status === 'completed' || record.status === 'failed';
+
+    return {
+      firstByteMs,
+      totalMs,
+      waitingForFirstByte: !finished && firstByteMs === null && now - record.startedAt > FIRST_BYTE_WAIT_MS,
+      longResponse: !finished && now - record.startedAt > LONG_RESPONSE_MS,
+      status: record.status
+    };
+  }
+
+  function formatFirstByte(latency) {
+    if (!latency) {
+      return '--';
+    }
+    if (latency.firstByteMs !== null) {
+      return formatDuration(latency.firstByteMs);
+    }
+    return latency.waitingForFirstByte ? '等待中' : '--';
+  }
+
+  function formatTotal(latency) {
+    if (!latency) {
+      return '--';
+    }
+    const suffix = latency.longResponse ? ' 长响应' : '';
+    return `${formatDuration(latency.totalMs)}${suffix}`;
+  }
+
+  function formatDuration(ms) {
+    if (!Number.isFinite(ms)) {
+      return '--';
+    }
+    if (ms < 1_000) {
+      return `${Math.max(0, Math.round(ms))} ms`;
+    }
+    return `${(ms / 1_000).toFixed(1)} s`;
+  }
+
+  function setField(name, value) {
+    const element = shadow.querySelector(`[data-field="${name}"]`);
+    if (element) {
+      element.textContent = value;
+      element.title = value;
+    }
+  }
+
+  function sanitizeErrorKind(value) {
+    return typeof value === 'string' && /^[a-z0-9_-]{1,40}$/i.test(value) ? value : null;
+  }
+
+  function whenRootAvailable(callback) {
+    if (document.documentElement || document.head) {
+      callback();
+      return;
+    }
+
+    const observer = new MutationObserver(() => {
+      if (document.documentElement || document.head) {
+        observer.disconnect();
+        callback();
+      }
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  }
+})();

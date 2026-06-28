@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "ChatGPT Response Monitor",
+  "version": "0.1.0",
+  "description": "Show ChatGPT web response timing and public IP risk metadata.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://api.ipify.org/*",
+    "https://api64.ipify.org/*",
+    "https://scamalytics.com/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "ChatGPT Response Monitor",
+    "default_popup": "src/popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/*"],
+      "js": ["src/content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["src/inpage-monitor.js"],
+      "matches": ["https://chatgpt.com/*"]
+    }
+  ]
+}
