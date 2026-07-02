@@ -1,102 +1,135 @@
-# ChatGPT Response Monitor Implementation Plan
+# ChatGPT 响应监控扩展实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **状态：** 已完成。此文件保留为项目开发记录。
 
-**Goal:** Build a Manifest V3 Chrome extension that monitors ChatGPT web response timing, displays public IP risk metadata, and is ready for open-source publication.
+**目标：** 构建一个 Manifest V3 Chrome 扩展，用于监控 ChatGPT 网页版响应首响、展示公网 IP 风险元数据，并满足开源发布要求。
 
-**Architecture:** Use a small vanilla JavaScript extension. Pure modules handle metrics, public IP lookup, and Scamalytics parsing; content scripts handle page integration and UI; the background service worker owns storage and network lookups.
+**架构：** 使用原生 JavaScript 实现轻量扩展。纯函数模块负责指标计算、公网 IP 查询和 Scamalytics 解析；content script 负责页面桥接和浮窗；background service worker 负责本地存储和网络查询。
 
-**Tech Stack:** Manifest V3, vanilla JavaScript ES modules, Shadow DOM, Chrome storage/runtime APIs, Vitest.
+**技术栈：** Manifest V3、原生 JavaScript ES modules、Shadow DOM、Chrome storage/runtime APIs、Vitest。
 
-## Global Constraints
+## 全局约束
 
-- The extension only runs on `https://chatgpt.com/*`.
-- The extension must not store prompt text, reply text, request bodies, or response bodies.
-- Public IP lookup uses `https://api.ipify.org?format=json`, with fallback to `https://api64.ipify.org?format=json`.
-- Scamalytics lookup uses `https://scamalytics.com/ip/<IP>`.
-- History keeps the latest 100 metadata-only interaction records.
-- Popup displays the latest 20 records and aggregate timing statistics.
-- Open-source readiness includes README, MIT license, privacy notes, contribution guide, security guide, and reproducible tests.
+- 扩展仅在 `https://chatgpt.com/*` 生效。
+- 不保存 prompt、回复正文、请求体或响应体。
+- 公网 IP 优先使用 `https://api.ipify.org?format=json`，失败后 fallback 到 `https://api64.ipify.org?format=json`。
+- Scamalytics 查询使用 `https://scamalytics.com/ip/<IP>`。
+- 历史记录只保留最近 100 条元数据记录。
+- popup 展示最近 20 条记录和聚合指标。
+- 开源准备包含 README、MIT License、隐私说明、贡献指南、安全政策和可复现测试。
 
 ---
 
-### Task 1: Project Foundation And Tests
+### 任务 1：项目基础和测试
 
-**Files:**
-- Create: `package.json`
-- Create: `.gitignore`
-- Create: `tests/metrics.test.js`
-- Create: `tests/ip-service.test.js`
-- Create: `tests/scamalytics-client.test.js`
-- Create: `README.md`
-- Create: `LICENSE`
-- Create: `PRIVACY.md`
-- Create: `CONTRIBUTING.md`
-- Create: `SECURITY.md`
+**文件：**
 
-**Interfaces:**
-- Produces: Vitest test suite describing the public APIs for `src/metrics.js`, `src/ip-service.js`, and `src/scamalytics-client.js`.
+- 新建：`package.json`
+- 新建：`.gitignore`
+- 新建：`tests/metrics.test.js`
+- 新建：`tests/ip-service.test.js`
+- 新建：`tests/scamalytics-client.test.js`
+- 新建：`README.md`
+- 新建：`LICENSE`
+- 新建：`PRIVACY.md`
+- 新建：`CONTRIBUTING.md`
+- 新建：`SECURITY.md`
 
-- [ ] Install dependencies with `npm install`.
-- [ ] Run `npm test` and verify it fails because the source modules do not exist yet.
+**接口：**
 
-### Task 2: Core Metrics Module
+- 产出 Vitest 测试，约束 `src/metrics.js`、`src/ip-service.js` 和 `src/scamalytics-client.js` 的公开 API。
 
-**Files:**
-- Create: `src/metrics.js`
-- Test: `tests/metrics.test.js`
+**步骤：**
 
-**Interfaces:**
-- Produces: `createInteraction`, `markFirstByte`, `completeInteraction`, `failInteraction`, `getLatency`, `summarizeHistory`, `trimHistory`, `MAX_HISTORY`, `FIRST_BYTE_WAIT_MS`, `LONG_RESPONSE_MS`.
+- [x] 使用 `npm install` 安装依赖。
+- [x] 运行 `npm test` 并确认测试因源码模块尚不存在而失败。
 
-- [ ] Implement the minimal metrics functions required by the tests.
-- [ ] Run `npm test -- tests/metrics.test.js` and verify all metrics tests pass.
+### 任务 2：核心指标模块
 
-### Task 3: IP Lookup And Scamalytics Modules
+**文件：**
 
-**Files:**
-- Create: `src/ip-service.js`
-- Create: `src/scamalytics-client.js`
-- Test: `tests/ip-service.test.js`
-- Test: `tests/scamalytics-client.test.js`
+- 新建：`src/metrics.js`
+- 测试：`tests/metrics.test.js`
 
-**Interfaces:**
-- Produces: `fetchPublicIp`, `IP_SERVICES`, `lookupScamalytics`, `parseScamalyticsHtml`, `buildLookupUrl`.
+**接口：**
 
-- [ ] Implement public IP lookup with fallback and metadata-only failure records.
-- [ ] Implement Scamalytics HTML parsing and lookup failure handling.
-- [ ] Run `npm test -- tests/ip-service.test.js tests/scamalytics-client.test.js` and verify all tests pass.
+- `createInteraction`
+- `markFirstByte`
+- `completeInteraction`
+- `failInteraction`
+- `getLatency`
+- `summarizeHistory`
+- `trimHistory`
+- `MAX_HISTORY`
+- `FIRST_BYTE_WAIT_MS`
+- `LONG_RESPONSE_MS`
 
-### Task 4: Extension Runtime
+**步骤：**
 
-**Files:**
-- Create: `manifest.json`
-- Create: `src/inpage-monitor.js`
-- Create: `src/content.js`
-- Create: `src/background.js`
+- [x] 实现测试要求的最小指标函数。
+- [x] 运行 `npm test -- tests/metrics.test.js` 并确认通过。
 
-**Interfaces:**
-- Consumes: core modules from Tasks 2 and 3.
-- Produces: Manifest V3 extension with page instrumentation, floating Shadow DOM panel, background storage, and IP risk refresh.
+### 任务 3：公网 IP 和 Scamalytics 模块
 
-- [ ] Add Manifest V3 permissions, content script, background service worker, popup, and web-accessible injected script.
-- [ ] Patch page `fetch`, `XMLHttpRequest`, and `WebSocket` without storing body content.
-- [ ] Forward metadata-only events from the page to the background service worker.
-- [ ] Store latest 100 history records and current IP risk in `chrome.storage.local`.
+**文件：**
 
-### Task 5: Popup And Open-Source Finish
+- 新建：`src/ip-service.js`
+- 新建：`src/scamalytics-client.js`
+- 测试：`tests/ip-service.test.js`
+- 测试：`tests/scamalytics-client.test.js`
 
-**Files:**
-- Create: `src/popup.html`
-- Create: `src/popup.js`
-- Modify: `README.md`
-- Modify: `PRIVACY.md`
+**接口：**
 
-**Interfaces:**
-- Consumes: background messages `CRM_GET_STATE`, `CRM_REFRESH_IP`, and `CRM_CLEAR_HISTORY`.
-- Produces: popup UI with latest 20 records, aggregate stats, IP risk details, refresh, and clear history controls.
+- `fetchPublicIp`
+- `IP_SERVICES`
+- `lookupScamalytics`
+- `parseScamalyticsHtml`
+- `buildLookupUrl`
 
-- [ ] Implement popup rendering and actions.
-- [ ] Run `npm run check`.
-- [ ] Review storage and source code for prompt/reply/body persistence.
-- [ ] Ensure documentation explains installation, privacy, permissions, development, tests, limitations, and non-affiliation.
+**步骤：**
+
+- [x] 实现公网 IP 查询和 fallback。
+- [x] 实现 Scamalytics HTML 解析和失败处理。
+- [x] 运行 `npm test -- tests/ip-service.test.js tests/scamalytics-client.test.js` 并确认通过。
+
+### 任务 4：扩展运行时
+
+**文件：**
+
+- 新建：`manifest.json`
+- 新建：`src/inpage-monitor.js`
+- 新建：`src/content.js`
+- 新建：`src/background.js`
+
+**接口：**
+
+- 消费任务 2 和任务 3 的核心模块。
+- 产出 Manifest V3 扩展、页面请求监听、Shadow DOM 浮窗、background 存储和 IP 风险刷新能力。
+
+**步骤：**
+
+- [x] 添加 Manifest V3 权限、content script、background service worker、popup 和 web-accessible 注入脚本。
+- [x] patch 页面 `fetch`、`XMLHttpRequest` 和 `WebSocket`，只观察时序，不保存正文。
+- [x] 从页面向 background 转发元数据事件。
+- [x] 在 `chrome.storage.local` 保存最近 100 条历史和当前 IP 风险。
+
+### 任务 5：popup 和开源收尾
+
+**文件：**
+
+- 新建：`src/popup.html`
+- 新建：`src/popup.js`
+- 修改：`README.md`
+- 修改：`PRIVACY.md`
+
+**接口：**
+
+- 消费 background 消息 `CRM_GET_STATE`、`CRM_REFRESH_IP` 和 `CRM_CLEAR_HISTORY`。
+- 产出 popup UI，用于展示最近记录、统计指标、IP 风险详情、刷新和清空历史。
+
+**步骤：**
+
+- [x] 实现 popup 渲染和按钮动作。
+- [x] 运行 `npm run check`。
+- [x] 审查 storage 和源码，确认没有保存聊天正文。
+- [x] 完成安装、隐私、权限、开发、测试、限制和非隶属说明。

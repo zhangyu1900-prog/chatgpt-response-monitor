@@ -1,19 +1,29 @@
-# Security Policy
+# 安全政策
 
-## Supported Versions
+## 支持版本
 
-The project is currently pre-1.0. Security fixes target the latest `main` branch.
+项目当前处于 `0.x` 阶段。安全修复优先面向 `main` 分支。
 
-## Reporting A Vulnerability
+## 报告安全问题
 
-Please open a private security advisory if the project is hosted on GitHub. If private advisories are unavailable, open an issue with a minimal description and avoid posting sensitive exploit details.
+如果本项目已发布到 GitHub，请优先使用 GitHub Security Advisory 私下报告。
 
-## Privacy-Sensitive Areas
+如果无法使用私密报告渠道，可以创建 issue，但请避免公开敏感利用细节。你可以先描述影响范围和联系方式，再私下补充复现细节。
 
-Changes touching these areas need careful review:
+## 需要重点审查的区域
 
-- page request instrumentation
-- storage writes
-- permissions in `manifest.json`
-- public IP and Scamalytics lookup logic
-- UI rendering of page-derived metadata
+以下改动需要格外谨慎：
+
+- 页面请求监听逻辑
+- `chrome.storage.local` 写入路径
+- `manifest.json` 权限
+- 公网 IP 查询逻辑
+- Scamalytics 查询和解析逻辑
+- 任何可能触碰 prompt、回复正文、请求体、响应体的代码
+
+## 安全设计原则
+
+- 默认只保存元数据。
+- 默认不扩大 host permissions。
+- 默认不新增主动测速请求。
+- 任何新站点支持都必须明确说明权限和隐私边界。

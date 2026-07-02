@@ -1,68 +1,80 @@
-# VPN Latency Indicators Implementation Plan
+# VPN 延迟与风险图标实施计划
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **状态：** 已完成。此文件保留为项目开发记录。
 
-**Goal:** Replace total-duration UI with observed VPN latency quality and add VPN/fraud visual indicators.
+**目标：** 将用户界面中的总耗时替换为观测到的 VPN 延迟质量指标，并增加 VPN 和欺诈风险可视化图标。
 
-**Architecture:** Keep the current vanilla Manifest V3 architecture. Extend `src/metrics.js` with first-response percentiles and classification helpers, then consume those helpers from the background summary, overlay, and popup without adding network requests.
+**架构：** 保持当前原生 Manifest V3 架构。在 `src/metrics.js` 中增加首响百分位和分级函数，再由 background summary、浮窗和 popup 复用，不新增网络请求。
 
-**Tech Stack:** Manifest V3, vanilla JavaScript ES modules, Shadow DOM, Chrome storage/runtime APIs, Vitest.
+**技术栈：** Manifest V3、原生 JavaScript ES modules、Shadow DOM、Chrome storage/runtime APIs、Vitest。
 
-## Global Constraints
+## 全局约束
 
-- Do not add active speed-test requests.
-- Preserve metadata-only storage behavior.
-- Keep the extension limited to `https://chatgpt.com/*`.
-- Use latest 20 completed first-response samples for the displayed VPN latency P95.
-- VPN latency thresholds are green `< 2000 ms`, yellow `2000-5000 ms`, red `> 5000 ms`.
-- Fraud thresholds are green `0-30`, yellow `31-70`, red `71-100`.
-- Add hover explanations for both visual indicators.
-- Run `npm run check` before the implementation commit.
+- 不新增主动测速请求。
+- 保持元数据-only 存储行为。
+- 扩展仍只在 `https://chatgpt.com/*` 生效。
+- 使用最近 20 条已完成首响样本计算 VPN 延迟 P95。
+- VPN 延迟阈值：绿色 `< 2000 ms`，黄色 `2000-5000 ms`，红色 `> 5000 ms`。
+- 欺诈评分阈值：绿色 `0-30`，黄色 `31-70`，红色 `71-100`。
+- 两个图标都需要悬停说明。
+- 实现提交前运行 `npm run check`。
 
 ---
 
-### Task 1: Metrics Summary And Classifiers
+### 任务 1：指标统计和分级函数
 
-**Files:**
-- Modify: `tests/metrics.test.js`
-- Modify: `src/metrics.js`
+**文件：**
 
-**Interfaces:**
-- Produces: `classifyVpnLatency(firstByteP95Ms)` returning `{ level, color, label, tooltip }`.
-- Produces: `classifyFraudScore(fraudScore)` returning `{ level, symbol, label, tooltip }`.
-- Produces: `summarizeHistory(records)` fields `p50FirstByteMs`, `p95FirstByteMs`, `maxFirstByteMs`, `vpnLatencyMs`, and `vpnLatencyQuality`.
+- 修改：`tests/metrics.test.js`
+- 修改：`src/metrics.js`
 
-- [ ] Add failing tests for first-response P50/P95/max summary and classifier thresholds.
-- [ ] Run `npm test -- tests/metrics.test.js` and confirm the new tests fail because the new API is missing.
-- [ ] Implement percentile summary and classifiers.
-- [ ] Run `npm test -- tests/metrics.test.js` and confirm metrics tests pass.
+**接口：**
 
-### Task 2: Overlay And Popup Rendering
+- `classifyVpnLatency(firstByteP95Ms)` 返回 `{ level, color, label, tooltip }`。
+- `classifyFraudScore(fraudScore)` 返回 `{ level, symbol, label, tooltip }`。
+- `summarizeHistory(records)` 新增 `p50FirstByteMs`、`p95FirstByteMs`、`maxFirstByteMs`、`vpnLatencyMs` 和 `vpnLatencyQuality`。
 
-**Files:**
-- Modify: `src/content.js`
-- Modify: `src/popup.html`
-- Modify: `src/popup.js`
+**步骤：**
 
-**Interfaces:**
-- Consumes: `state.summary.vpnLatencyMs`, `state.summary.vpnLatencyQuality`, and `ipRisk.fraudScore`.
-- Produces: overlay and popup labels/icons replacing user-facing total duration displays.
+- [x] 为首响 P50/P95/最大值和分级阈值添加失败测试。
+- [x] 运行 `npm test -- tests/metrics.test.js`，确认新测试因 API 缺失而失败。
+- [x] 实现百分位统计和分级函数。
+- [x] 运行 `npm test -- tests/metrics.test.js`，确认通过。
 
-- [ ] Replace overlay "总耗时" with "VPN 延迟".
-- [ ] Add circular VPN status light and hover explanation.
-- [ ] Add fraud score risk icon and hover explanation.
-- [ ] Replace popup total-duration cards with P50/P95/max first-response cards.
-- [ ] Replace recent-history total-duration column with first-response/VPN latency.
+### 任务 2：浮窗和 popup 渲染
 
-### Task 3: Documentation And Verification
+**文件：**
 
-**Files:**
-- Modify: `README.md`
+- 修改：`src/content.js`
+- 修改：`src/popup.html`
+- 修改：`src/popup.js`
 
-**Interfaces:**
-- Produces: updated explanation and manual QA checklist for VPN latency and fraud icons.
+**接口：**
 
-- [ ] Update README to explain VPN latency P95 and icon thresholds.
-- [ ] Run `npm run check`.
-- [ ] Review `git diff` for scoped changes.
-- [ ] Commit with `feat: add vpn latency and risk indicators`.
+- 消费 `state.summary.vpnLatencyMs`、`state.summary.vpnLatencyQuality` 和 `ipRisk.fraudScore`。
+- 产出替代总耗时显示的 VPN 延迟标签和图标。
+
+**步骤：**
+
+- [x] 将浮窗“总耗时”改为“VPN 延迟”。
+- [x] 增加 VPN 圆形状态灯和悬停说明。
+- [x] 增加欺诈评分风险图标和悬停说明。
+- [x] 将 popup 总耗时指标卡替换为 P50/P95/最大首响。
+- [x] 将最近历史中的总耗时列替换为首响/VPN 延迟。
+
+### 任务 3：文档和验证
+
+**文件：**
+
+- 修改：`README.md`
+
+**接口：**
+
+- 产出 VPN 延迟和欺诈风险图标的说明及手动验收清单。
+
+**步骤：**
+
+- [x] 更新 README，说明 VPN 延迟 P95 和图标阈值。
+- [x] 运行 `npm run check`。
+- [x] 审查 `git diff`，确认改动范围合理。
+- [x] 使用提交信息 `feat: add vpn latency and risk indicators` 提交。

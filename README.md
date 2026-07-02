@@ -1,30 +1,78 @@
 # chatgpt-response-monitor
 
-A lightweight Manifest V3 Chrome extension for `chatgpt.com`.
+一个轻量级 Manifest V3 Chrome 扩展，用于在 `chatgpt.com` 页面内显示 ChatGPT 网页版交互首响、VPN 延迟质量、当前公网 IP 和 Scamalytics 公网 IP 风险信息。
 
-It shows ChatGPT web first-response timing and observed VPN latency quality in a small page overlay, displays the current public IP address, and looks up public IP risk metadata from Scamalytics.
+> 本项目不隶属于 OpenAI、ChatGPT、Scamalytics 或 ipify。
 
-## Privacy First
+## 功能
 
-This extension is designed to store metadata only.
+- 仅在 `https://chatgpt.com/*` 生效。
+- 页面右上角显示轻量浮窗。
+- 显示当前交互首响。
+- 显示 `VPN 延迟`：最近 20 次已完成交互的首响 P95。
+- 使用圆形小灯标记 VPN 延迟质量。
+- 显示当前公网 IP。
+- 查询并展示 Scamalytics 欺诈评分。
+- 使用对号、问号、叹号标记 IP 欺诈风险。
+- popup 展示最近 20 条元数据记录和统计指标。
+- 支持手动刷新 IP 风险和清空本地历史。
 
-- It does not store prompts.
-- It does not store ChatGPT replies.
-- It does not store request bodies or response bodies.
-- It does not upload chat content.
-- It does not run active speed tests.
+## 隐私优先
 
-Public IP lookup sends your public IP request to ipify. IP risk lookup sends only that public IP address to Scamalytics.
+本扩展只保存元数据。
 
-## Install Locally
+不会保存：
 
-1. Open `chrome://extensions`.
-2. Enable **Developer mode**.
-3. Choose **Load unpacked**.
-4. Select this project folder.
-5. Open `https://chatgpt.com`.
+- prompt
+- ChatGPT 回复正文
+- 请求体
+- 响应体
+- cookie
+- 账号标识
+- 页面文本
 
-## Development
+会保存：
+
+- 请求开始、首响、完成、失败时间戳
+- 请求通道类型，例如 `fetch`、`xhr`、`websocket`
+- 请求状态和错误类型
+- 当前公网 IP 查询结果
+- Scamalytics 返回的公网 IP 风险字段
+
+公网 IP 查询会访问：
+
+- `https://api.ipify.org?format=json`
+- `https://api64.ipify.org?format=json`
+- `https://scamalytics.com/ip/<IP>`
+
+## VPN 延迟与风险图标
+
+本扩展不主动测速。`VPN 延迟` 复用你正常使用 ChatGPT 时已经观测到的元数据，计算最近 20 次已完成交互的首响 P95。
+
+VPN 延迟小灯：
+
+- 绿色：最近 20 次首响 P95 小于 2 秒。
+- 黄色：最近 20 次首响 P95 为 2 到 5 秒。
+- 红色：最近 20 次首响 P95 大于 5 秒。
+
+Scamalytics 欺诈风险图标：
+
+- 绿色对号：欺诈分 0 到 30。
+- 黄色问号：欺诈分 31 到 70。
+- 红色叹号：欺诈分 71 到 100。
+
+鼠标悬停在图标上可以看到简短说明。
+
+## 本地安装
+
+1. 打开 Chrome 或 Edge Chromium。
+2. 访问 `chrome://extensions`。
+3. 打开右上角“开发者模式”。
+4. 点击“加载已解压的扩展程序”。
+5. 选择本项目根目录。
+6. 打开 `https://chatgpt.com` 并刷新页面。
+
+## 开发
 
 ```bash
 npm install
@@ -32,77 +80,51 @@ npm test
 npm run check
 ```
 
-The extension uses plain JavaScript and does not require a build step.
+本项目使用原生 JavaScript，不需要构建步骤。
 
-## Project Structure
+## 项目结构
 
-- `manifest.json`: Manifest V3 permissions and extension entry points.
-- `src/inpage-monitor.js`: page-world request timing observer.
-- `src/content.js`: Shadow DOM overlay and page-to-extension bridge.
-- `src/background.js`: storage, history, public IP lookup, and Scamalytics lookup.
-- `src/metrics.js`: timing and aggregate calculations.
-- `src/ip-service.js`: public IP lookup with fallback.
-- `src/scamalytics-client.js`: Scamalytics lookup and HTML parsing.
-- `src/popup.html` and `src/popup.js`: extension popup.
-- `tests/`: unit tests for metadata, timing, lookup, and parsing behavior.
+- `manifest.json`：Manifest V3 配置、权限和扩展入口。
+- `src/inpage-monitor.js`：页面主环境中的请求时序观察器。
+- `src/content.js`：Shadow DOM 浮窗和页面到扩展的桥接层。
+- `src/background.js`：本地存储、历史记录、公网 IP 查询和 Scamalytics 查询。
+- `src/metrics.js`：首响、VPN 延迟 P95、统计和风险分级。
+- `src/ip-service.js`：公网 IP 查询和 fallback。
+- `src/scamalytics-client.js`：Scamalytics 查询和 HTML 解析。
+- `src/popup.html`、`src/popup.js`：扩展 popup。
+- `tests/`：单元测试。
+- `docs/superpowers/`：设计和实施计划记录。
 
-## How It Works
+## 手动验收清单
 
-The content script injects a small page-world observer on `chatgpt.com`. The observer watches ChatGPT-related `fetch`, `XMLHttpRequest`, and `WebSocket` activity and posts timing events back to the content script.
+- 加载未打包扩展后，打开 `https://chatgpt.com`。
+- 确认页面右上角出现浮窗。
+- 发送普通问题，确认首响更新。
+- 多发送几次问题，确认 VPN 延迟和小灯状态更新。
+- 打开 popup，确认最近记录、P50 首响、VPN 延迟、最大首响显示正常。
+- 点击“刷新 IP”，确认 IP 风险信息刷新或显示不可用状态。
+- 点击“清空”，确认历史记录被清空。
+- 鼠标悬停在 VPN 延迟小灯和欺诈风险图标上，确认说明出现。
+- 检查 `chrome.storage.local`，确认没有 prompt、回复正文、请求体或响应体。
 
-For streamed `fetch` responses, the observer reads a cloned response stream only to detect chunk timing. It does not decode, store, upload, or render response content.
+## Gemini 支持计划
 
-The background service worker stores the latest 100 metadata-only timing records in `chrome.storage.local`. The popup renders the latest 20 records and aggregate first-response timing statistics.
+Gemini 支持已经保存为后续计划，当前版本尚未实现。计划见：
 
-## VPN Latency And Risk Indicators
+- `docs/superpowers/specs/2026-07-02-gemini-support-design.md`
+- `docs/superpowers/plans/2026-07-02-gemini-support.md`
 
-The extension does not run active speed tests. Its **VPN 延迟** value is the P95 first-response latency from the latest 20 completed ChatGPT interactions. This makes the metric low-impact because it reuses metadata already observed while you use ChatGPT.
+## 已知限制
 
-VPN latency light:
+- 当前版本只支持 Chrome 和 Edge Chromium。
+- 当前版本只监控 `chatgpt.com`。
+- `VPN 延迟` 是浏览器侧观测到的 ChatGPT 首响 P95，不是纯网络 ping。
+- Scamalytics 页面结构或访问限制可能变化；解析失败时会显示评分暂不可用。
 
-- Green: latest-20 first-response P95 is less than 2 seconds.
-- Yellow: latest-20 first-response P95 is 2 to 5 seconds.
-- Red: latest-20 first-response P95 is greater than 5 seconds.
+## 贡献
 
-Fraud score icon:
+欢迎提交 issue 或 pull request。请先阅读 `CONTRIBUTING.md`。
 
-- Green check: Scamalytics score 0 to 30.
-- Yellow question mark: Scamalytics score 31 to 70.
-- Red exclamation mark: Scamalytics score 71 to 100.
+## 许可证
 
-Hover over either icon in the overlay or popup to see the threshold explanation.
-
-## Permissions
-
-- `storage`: stores metadata-only timing history and the latest IP risk result.
-- `https://chatgpt.com/*`: runs the content script only on ChatGPT web.
-- `https://api.ipify.org/*` and `https://api64.ipify.org/*`: fetches public IP.
-- `https://scamalytics.com/*`: fetches public IP risk metadata.
-
-## Limitations
-
-- First release supports Chrome and Edge Chromium.
-- First release monitors `chatgpt.com` only.
-- Timing reflects browser-observed interaction latency, not a raw network ping.
-- Scamalytics page structure or access restrictions can change; when parsing fails, the UI shows the score as unavailable.
-
-## Manual QA Checklist
-
-- Load the extension unpacked in Chrome or Edge Chromium.
-- Open `https://chatgpt.com`.
-- Confirm the overlay appears in the upper-right corner.
-- Send a normal prompt and confirm first response and VPN latency update.
-- Try several prompts and confirm the VPN latency light changes according to the latest-20 first-response P95 threshold.
-- Open the popup and confirm the latest 20 metadata records and aggregate first-response stats render.
-- Hover over the VPN latency light and fraud score icon to confirm their explanations appear.
-- Use **刷新 IP** to refresh IP risk metadata.
-- Use **清空** to clear local timing history.
-- Inspect `chrome.storage.local` and confirm no prompts, replies, request bodies, or response bodies are stored.
-
-## Non-Affiliation
-
-This project is not affiliated with, endorsed by, or sponsored by OpenAI, ChatGPT, Scamalytics, or ipify.
-
-## License
-
-MIT
+本项目使用 MIT License。标准许可证正文见 `LICENSE`。

@@ -1,40 +1,48 @@
-# Privacy Policy
+# 隐私说明
 
-`chatgpt-response-monitor` is built to avoid collecting chat content.
+`chatgpt-response-monitor` 的设计目标是：只观测交互元数据，不收集聊天内容。
 
-## Data Stored Locally
+## 本地保存的数据
 
-The extension stores only metadata in `chrome.storage.local`:
+扩展会在 `chrome.storage.local` 中保存以下元数据：
 
-- interaction id
-- start, first-byte, completion, and failure timestamps
-- transport type (`fetch`, `xhr`, or `websocket`)
-- status and error category
-- current public IP lookup result
-- Scamalytics score and public IP risk fields
+- 交互 id
+- 开始、首响、完成和失败时间戳
+- 请求通道类型：`fetch`、`xhr` 或 `websocket`
+- 状态和错误分类
+- 当前公网 IP
+- Scamalytics 欺诈评分和公开风险字段
 
-## Data Not Stored
+## 不保存的数据
 
-The extension does not store:
+扩展不会保存：
 
-- prompts
-- ChatGPT replies
-- request bodies
-- response bodies
-- cookies
-- account identifiers
-- page text
+- prompt
+- ChatGPT 回复正文
+- 请求体
+- 响应体
+- cookie
+- 账号标识
+- 页面正文
+- 聊天标题
 
-## Network Requests
+## 网络请求
 
-The extension makes these metadata-only network requests:
+扩展会发起以下与元数据相关的网络请求：
 
 - `https://api.ipify.org?format=json`
 - `https://api64.ipify.org?format=json`
 - `https://scamalytics.com/ip/<IP>`
 
-The Scamalytics request necessarily includes the public IP address being checked.
+Scamalytics 查询必然会把待查询的公网 IP 放在 URL 中。扩展不会向这些服务发送聊天内容。
 
-## Clearing Data
+## 数据清理
 
-Use the extension popup's **Clear** button to remove stored timing history. Browser extension data can also be removed from Chrome extension settings.
+你可以在扩展 popup 中点击“清空”删除本地历史记录。也可以在浏览器扩展设置中移除扩展数据。
+
+## 权限说明
+
+- `storage`：保存本地元数据历史和最新 IP 风险结果。
+- `https://chatgpt.com/*`：仅在 ChatGPT 网页版运行 content script。
+- `https://api.ipify.org/*`、`https://api64.ipify.org/*`：查询公网 IP。
+- `https://scamalytics.com/*`：查询公网 IP 风险信息。

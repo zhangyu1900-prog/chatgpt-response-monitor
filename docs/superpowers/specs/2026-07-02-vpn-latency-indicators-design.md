@@ -1,72 +1,72 @@
-# VPN Latency Indicators Design
+# VPN 延迟与风险图标设计说明
 
-## Goal
+## 目标
 
-Replace the user-facing "total duration" metric with a lower-impact VPN latency quality signal, and add two compact visual indicators:
+将用户界面中的“总耗时”替换为对 VPN 节点质量更有参考价值、且不增加网络访问的延迟指标，并增加两个紧凑可视化图标：
 
-- VPN latency quality: circular green/yellow/red light.
-- Scamalytics fraud risk: green check, yellow question mark, or red exclamation mark.
+- VPN 延迟质量：红、黄、绿圆形小灯。
+- Scamalytics 欺诈风险：绿色对号、黄色问号、红色叹号。
 
-Existing extension behavior stays unchanged otherwise. The extension must not add active speed-test requests.
+除上述变更外，扩展其他功能保持不变。扩展不得新增主动测速请求。
 
-## Metric Choice
+## 指标选择
 
-Use the latest 20 completed ChatGPT interactions' first-response latency P95 as the displayed VPN latency value.
+使用最近 20 次已完成 ChatGPT 交互的首响 P95 作为 `VPN 延迟`。
 
-Reasoning:
+选择原因：
 
-- It uses metadata the extension already observes, so it adds no network traffic.
-- First-response latency is less affected by answer length than total duration.
-- P95 captures tail latency and intermittent VPN stalls better than a single sample or average.
+- 复用扩展已经观测到的元数据，不新增网络流量。
+- 首响比总耗时更少受回答长度影响。
+- P95 比单次值或平均值更能反映尾部延迟和偶发卡顿。
 
-The metric is not a pure VPN benchmark because ChatGPT server queueing and first-token generation are still included. UI copy should describe it as a browser-observed ChatGPT access latency signal, not raw ping.
+该指标不是纯 VPN 基准测试，因为仍包含 ChatGPT 服务端排队和首 token 生成时间。界面说明必须称为浏览器侧观测到的 ChatGPT 访问延迟信号，而不是 raw ping。
 
-## Thresholds
+## 阈值
 
-VPN latency quality:
+VPN 延迟质量：
 
-- Green: P95 first response latency is less than 2,000 ms.
-- Yellow: P95 first response latency is 2,000 ms through 5,000 ms.
-- Red: P95 first response latency is greater than 5,000 ms.
-- Unknown: no completed first-response data.
+- 绿色：P95 首响小于 2,000 ms。
+- 黄色：P95 首响为 2,000 ms 到 5,000 ms。
+- 红色：P95 首响大于 5,000 ms。
+- 未知：没有已完成首响数据。
 
-Fraud score quality:
+欺诈评分风险：
 
-- Green check: score 0 through 30.
-- Yellow question mark: score 31 through 70.
-- Red exclamation mark: score 71 through 100.
-- Unknown: score unavailable.
+- 绿色对号：分数 0 到 30。
+- 黄色问号：分数 31 到 70。
+- 红色叹号：分数 71 到 100。
+- 未知：评分不可用。
 
-## Overlay Changes
+## 浮窗变化
 
-The floating overlay keeps:
+浮窗继续保留：
 
-- first response latency
-- current public IP
-- fraud score
-- risk label
-- refresh IP and collapse buttons
+- 首响
+- 当前公网 IP
+- 欺诈评分
+- 风险等级
+- 刷新 IP 和折叠按钮
 
-The existing "total duration" field changes to "VPN 延迟" and shows the latest 20-response P95 first-response value. A circular status light appears next to the value. Hovering the light explains the threshold and reminds users it is based on observed ChatGPT first-response latency.
+原来的“总耗时”字段改为“VPN 延迟”，显示最近 20 次首响 P95。值旁显示圆形状态灯。鼠标悬停时说明阈值，并提示该指标基于观测到的 ChatGPT 首响。
 
-The fraud score field gains a compact risk icon. Hovering the icon explains the low/medium/high score bucket.
+欺诈评分字段增加紧凑风险图标。鼠标悬停时说明低、中、高风险分段。
 
-## Popup Changes
+## Popup 变化
 
-The popup metric cards change from total-duration statistics to first-response latency statistics:
+popup 指标卡从总耗时统计改为首响统计：
 
 - P50 首响
-- P95 首响
+- VPN 延迟
 - 最大首响
 
-The recent-history table changes its last column from total duration to "VPN 延迟", using each record's first-response latency. The popup also shows the VPN status light and fraud risk icon with hover explanations.
+最近历史表最后一列从“总耗时”改为“VPN 延迟”，显示每条记录的首响。popup 同样显示 VPN 状态灯和欺诈风险图标，并提供悬停说明。
 
-## Testing
+## 测试
 
-Add unit tests for:
+新增单元测试覆盖：
 
-- first-response P50/P95/max summary values
-- VPN latency classification thresholds
-- fraud score classification thresholds
+- 首响 P50、P95、最大值统计。
+- VPN 延迟分级阈值。
+- 欺诈评分分级阈值。
 
-Run `npm run check` before committing the implementation.
+提交前运行 `npm run check`。
