@@ -6,6 +6,7 @@ const elements = {
   vpnDot: document.getElementById('vpn-dot'),
   maxFirstByte: document.getElementById('max-first-byte'),
   ip: document.getElementById('ip'),
+  geoLocation: document.getElementById('geo-location'),
   fraudIcon: document.getElementById('fraud-icon'),
   score: document.getElementById('score'),
   risk: document.getElementById('risk'),
@@ -43,6 +44,7 @@ function render(response) {
   elements.maxFirstByte.textContent = formatDuration(summary.maxFirstByteMs);
 
   elements.ip.textContent = ipRisk?.ip || '--';
+  elements.geoLocation.textContent = ipRisk?.geoLocation?.display || '--';
   elements.score.textContent =
     ipRisk?.fraudScore === null || ipRisk?.fraudScore === undefined
       ? '评分暂不可用'
@@ -95,6 +97,7 @@ function renderUnavailable() {
   setIndicator(elements.vpnDot, null, 'dot');
   elements.maxFirstByte.textContent = '--';
   elements.ip.textContent = '--';
+  elements.geoLocation.textContent = '--';
   elements.score.textContent = '评分暂不可用';
   setIndicator(elements.fraudIcon, null, 'risk');
   elements.risk.textContent = '--';

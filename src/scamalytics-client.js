@@ -23,6 +23,7 @@ export async function lookupScamalytics(
 export function parseScamalyticsHtml(html, ip, checkedAt = Date.now()) {
   const text = htmlToText(html);
   const fraudScore = parseIntegerField(text, 'Fraud Score');
+  const geoLocation = parseGeoLocation(text);
 
   return {
     ip,
@@ -32,6 +33,7 @@ export function parseScamalyticsHtml(html, ip, checkedAt = Date.now()) {
     ispName: parseStringField(text, 'ISP Name') ?? parseStringField(text, 'ISP'),
     organizationName:
       parseStringField(text, 'Organization Name') ?? parseStringField(text, 'Organization'),
+    geoLocation,
     proxyFlags: {
       proxy: parseBooleanField(text, 'Proxy'),
       vpn: parseBooleanField(text, 'VPN'),
@@ -50,6 +52,7 @@ function createUnavailableResult(ip, checkedAt, errorKind) {
     riskLabel: null,
     ispName: null,
     organizationName: null,
+    geoLocation: null,
     proxyFlags: {
       proxy: false,
       vpn: false,
@@ -83,6 +86,48 @@ function parseBooleanField(text, label) {
   }
 
   return /^(yes|true|detected|1)\b/i.test(value);
+}
+
+function parseGeoLocation(text) {
+  const geoLocation = {
+    countryName: parseStringField(text, 'Country Name'),
+    countryCode: parseStringField(text, 'Country Code'),
+    stateProvince: parseStringField(text, 'State / Province'),
+    districtCounty: parseStringField(text, 'District / County'),
+    city: parseStringField(text, 'City'),
+    postalCode: parseStringField(text, 'Postal Code'),
+    latitude: parseNumberField(text, 'Latitude'),
+    longitude: parseNumberField(text, 'Longitude')
+  };
+
+  const hasLocation = Object.values(geoLocation).some((value) => value !== null);
+  if (!hasLocation) {
+    return null;
+  }
+
+  return {
+    ...geoLocation,
+    display: buildGeoDisplay(geoLocation)
+  };
+}
+
+function parseNumberField(text, label) {
+  const value = parseStringField(text, label);
+  if (!value) {
+    return null;
+  }
+
+  const match = value.match(/-?\d+(?:\.\d+)?/);
+  return match ? Number.parseFloat(match[0]) : null;
+}
+
+function buildGeoDisplay(geoLocation) {
+  const parts = [
+    geoLocation.countryName,
+    geoLocation.city || geoLocation.stateProvince || geoLocation.districtCounty
+  ].filter(Boolean);
+
+  return parts.length > 0 ? parts.join(' ') : null;
 }
 
 function htmlToText(html) {

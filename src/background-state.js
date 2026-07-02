@@ -51,6 +51,7 @@ export function buildIpRiskRecord(ipRecord, scamalyticsRecord = null) {
       riskLabel: null,
       ispName: null,
       organizationName: null,
+      geoLocation: null,
       proxyFlags: { proxy: false, vpn: false, tor: false },
       lookupUrl: null,
       errorKind: ipRecord?.errorKind ?? 'ip_lookup_failed'
@@ -65,6 +66,7 @@ export function buildIpRiskRecord(ipRecord, scamalyticsRecord = null) {
     riskLabel: scamalyticsRecord?.riskLabel ?? null,
     ispName: scamalyticsRecord?.ispName ?? null,
     organizationName: scamalyticsRecord?.organizationName ?? null,
+    geoLocation: scamalyticsRecord?.geoLocation ?? null,
     proxyFlags: scamalyticsRecord?.proxyFlags ?? { proxy: false, vpn: false, tor: false },
     lookupUrl: scamalyticsRecord?.lookupUrl ?? null,
     errorKind: scamalyticsRecord?.errorKind ?? ipRecord.errorKind ?? null

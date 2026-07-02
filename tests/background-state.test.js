@@ -79,6 +79,17 @@ describe('background state helpers', () => {
         riskLabel: 'low',
         ispName: 'Example ISP',
         organizationName: 'Example Org',
+        geoLocation: {
+          countryName: 'Japan',
+          countryCode: 'JP',
+          stateProvince: 'Tokyo',
+          districtCounty: null,
+          city: 'Tokyo',
+          postalCode: null,
+          latitude: 35.6895,
+          longitude: 139.6917,
+          display: 'Japan Tokyo'
+        },
         proxyFlags: { proxy: false, vpn: true, tor: false },
         lookupUrl: 'https://scamalytics.com/ip/203.0.113.10',
         errorKind: null
@@ -93,6 +104,17 @@ describe('background state helpers', () => {
       riskLabel: 'low',
       ispName: 'Example ISP',
       organizationName: 'Example Org',
+      geoLocation: {
+        countryName: 'Japan',
+        countryCode: 'JP',
+        stateProvince: 'Tokyo',
+        districtCounty: null,
+        city: 'Tokyo',
+        postalCode: null,
+        latitude: 35.6895,
+        longitude: 139.6917,
+        display: 'Japan Tokyo'
+      },
       proxyFlags: { proxy: false, vpn: true, tor: false },
       lookupUrl: 'https://scamalytics.com/ip/203.0.113.10',
       errorKind: null
@@ -115,6 +137,7 @@ describe('background state helpers', () => {
       riskLabel: null,
       ispName: null,
       organizationName: null,
+      geoLocation: null,
       proxyFlags: { proxy: false, vpn: false, tor: false },
       lookupUrl: null,
       errorKind: 'ip_lookup_failed'

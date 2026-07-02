@@ -234,7 +234,7 @@
     setField('firstByte', formatFirstByte(latency));
     setField('vpnLatency', formatDuration(summary.vpnLatencyMs));
     setIndicator('vpnDot', vpnQuality, 'dot');
-    setField('ip', ipRisk.ip || '--');
+    setField('ip', formatIpWithLocation(ipRisk));
     setField('score', ipRisk.fraudScore === null || ipRisk.fraudScore === undefined ? '评分暂不可用' : `${ipRisk.fraudScore}/100`);
     setIndicator('fraudIcon', fraudQuality, 'risk');
     setField('risk', ipRisk.riskLabel || '--');
@@ -276,6 +276,15 @@
       return `${Math.max(0, Math.round(ms))} ms`;
     }
     return `${(ms / 1_000).toFixed(1)} s`;
+  }
+
+  function formatIpWithLocation(ipRisk) {
+    if (!ipRisk?.ip) {
+      return '--';
+    }
+
+    const location = ipRisk.geoLocation?.display;
+    return location ? `${ipRisk.ip} · ${location}` : ipRisk.ip;
   }
 
   function setField(name, value) {

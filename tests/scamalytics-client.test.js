@@ -17,6 +17,14 @@ describe('scamalytics client', () => {
         <div>Risk Label: high risk</div>
         <div>ISP Name: Example ISP</div>
         <div>Organization Name: Example Org</div>
+        <div>Country Name: Japan</div>
+        <div>Country Code: JP</div>
+        <div>State / Province: Tokyo</div>
+        <div>District / County: Shinjuku</div>
+        <div>City: Tokyo</div>
+        <div>Postal Code: 160-0022</div>
+        <div>Latitude: 35.6895</div>
+        <div>Longitude: 139.6917</div>
         <div>Proxy: yes</div>
         <div>VPN: No</div>
         <div>Tor: yes</div>
@@ -30,6 +38,17 @@ describe('scamalytics client', () => {
       riskLabel: 'high risk',
       ispName: 'Example ISP',
       organizationName: 'Example Org',
+      geoLocation: {
+        countryName: 'Japan',
+        countryCode: 'JP',
+        stateProvince: 'Tokyo',
+        districtCounty: 'Shinjuku',
+        city: 'Tokyo',
+        postalCode: '160-0022',
+        latitude: 35.6895,
+        longitude: 139.6917,
+        display: 'Japan Tokyo'
+      },
       proxyFlags: {
         proxy: true,
         vpn: false,
@@ -47,6 +66,12 @@ describe('scamalytics client', () => {
         <tr><th>Risk</th><td>low risk</td></tr>
         <tr><th>ISP</th><td>Example Broadband</td></tr>
         <tr><th>Organization</th><td>Example Network</td></tr>
+        <tr><th>Country Name</th><td>United States</td></tr>
+        <tr><th>Country Code</th><td>US</td></tr>
+        <tr><th>State / Province</th><td>California</td></tr>
+        <tr><th>City</th><td>Mountain View</td></tr>
+        <tr><th>Latitude</th><td>37.386</td></tr>
+        <tr><th>Longitude</th><td>-122.0838</td></tr>
         <tr><th>VPN</th><td>yes</td></tr>
       </table>
     `;
@@ -56,6 +81,17 @@ describe('scamalytics client', () => {
       riskLabel: 'low risk',
       ispName: 'Example Broadband',
       organizationName: 'Example Network',
+      geoLocation: {
+        countryName: 'United States',
+        countryCode: 'US',
+        stateProvince: 'California',
+        districtCounty: null,
+        city: 'Mountain View',
+        postalCode: null,
+        latitude: 37.386,
+        longitude: -122.0838,
+        display: 'United States Mountain View'
+      },
       proxyFlags: {
         vpn: true
       },
@@ -69,6 +105,7 @@ describe('scamalytics client', () => {
     expect(result).toMatchObject({
       ip: '203.0.113.11',
       fraudScore: null,
+      geoLocation: null,
       errorKind: 'fraud_score_missing'
     });
   });
