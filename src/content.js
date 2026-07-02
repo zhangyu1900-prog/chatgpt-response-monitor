@@ -2,7 +2,6 @@
   const INPAGE_SOURCE = 'crm-inpage-monitor';
   const CONTENT_SOURCE = 'crm-content';
   const FIRST_BYTE_WAIT_MS = 30_000;
-  const LONG_RESPONSE_MS = 180_000;
 
   let shadow = null;
   let collapsed = false;
@@ -125,6 +124,35 @@
           text-overflow: ellipsis;
           white-space: nowrap;
         }
+        .value-with-indicator {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .status-dot {
+          width: 10px;
+          height: 10px;
+          border-radius: 50%;
+          flex: 0 0 auto;
+          background: #8a8f87;
+          box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12);
+        }
+        .risk-icon {
+          display: inline-grid;
+          place-items: center;
+          width: 16px;
+          height: 16px;
+          border-radius: 50%;
+          flex: 0 0 auto;
+          color: #101315;
+          background: #8a8f87;
+          font-size: 11px;
+          font-weight: 800;
+        }
+        .indicator-green { background: #23c46b; }
+        .indicator-yellow { background: #f5c542; }
+        .indicator-red { background: #f05a4f; }
+        .indicator-gray { background: #8a8f87; color: #ffffff; }
         .wide { grid-column: span 2; }
         .collapsed .body { display: none; }
       </style>
@@ -142,8 +170,11 @@
             <div class="value" data-field="firstByte">--</div>
           </div>
           <div class="row">
-            <div class="label">总耗时</div>
-            <div class="value" data-field="total">--</div>
+            <div class="label">VPN 延迟</div>
+            <div class="value value-with-indicator">
+              <span class="status-dot indicator-gray" data-field="vpnDot" title="暂无 VPN 延迟数据"></span>
+              <span data-field="vpnLatency">--</span>
+            </div>
           </div>
           <div class="row wide">
             <div class="label">公网 IP</div>
@@ -151,7 +182,10 @@
           </div>
           <div class="row">
             <div class="label">欺诈评分</div>
-            <div class="value" data-field="score">--</div>
+            <div class="value value-with-indicator">
+              <span class="risk-icon indicator-gray" data-field="fraudIcon" title="Scamalytics 欺诈评分暂不可用">?</span>
+              <span data-field="score">--</span>
+            </div>
           </div>
           <div class="row">
             <div class="label">风险</div>
@@ -193,11 +227,16 @@
     const latest = state.history?.at(-1) || null;
     const latency = latest ? getLatency(latest) : null;
     const ipRisk = state.ipRisk || {};
+    const summary = state.summary || {};
+    const vpnQuality = summary.vpnLatencyQuality || {};
+    const fraudQuality = state.fraudRiskQuality || {};
 
     setField('firstByte', formatFirstByte(latency));
-    setField('total', formatTotal(latency));
+    setField('vpnLatency', formatDuration(summary.vpnLatencyMs));
+    setIndicator('vpnDot', vpnQuality, 'dot');
     setField('ip', ipRisk.ip || '--');
     setField('score', ipRisk.fraudScore === null || ipRisk.fraudScore === undefined ? '评分暂不可用' : `${ipRisk.fraudScore}/100`);
+    setIndicator('fraudIcon', fraudQuality, 'risk');
     setField('risk', ipRisk.riskLabel || '--');
   }
 
@@ -210,15 +249,11 @@
     const firstByteMs = Number.isFinite(record.firstByteAt)
       ? record.firstByteAt - record.startedAt
       : null;
-    const totalEnd = record.completedAt ?? record.failedAt ?? null;
-    const totalMs = Number.isFinite(totalEnd) ? totalEnd - record.startedAt : now - record.startedAt;
     const finished = record.status === 'completed' || record.status === 'failed';
 
     return {
       firstByteMs,
-      totalMs,
       waitingForFirstByte: !finished && firstByteMs === null && now - record.startedAt > FIRST_BYTE_WAIT_MS,
-      longResponse: !finished && now - record.startedAt > LONG_RESPONSE_MS,
       status: record.status
     };
   }
@@ -231,14 +266,6 @@
       return formatDuration(latency.firstByteMs);
     }
     return latency.waitingForFirstByte ? '等待中' : '--';
-  }
-
-  function formatTotal(latency) {
-    if (!latency) {
-      return '--';
-    }
-    const suffix = latency.longResponse ? ' 长响应' : '';
-    return `${formatDuration(latency.totalMs)}${suffix}`;
   }
 
   function formatDuration(ms) {
@@ -256,6 +283,23 @@
     if (element) {
       element.textContent = value;
       element.title = value;
+    }
+  }
+
+  function setIndicator(name, quality, kind) {
+    const element = shadow.querySelector(`[data-field="${name}"]`);
+    if (!element) {
+      return;
+    }
+
+    const color = ['green', 'yellow', 'red', 'gray'].includes(quality.color)
+      ? quality.color
+      : 'gray';
+    element.className = `${kind === 'risk' ? 'risk-icon' : 'status-dot'} indicator-${color}`;
+    element.title = quality.tooltip || '暂无说明';
+    if (kind === 'risk') {
+      element.textContent = quality.symbol || '?';
+      element.setAttribute('aria-label', quality.label || '未知');
     }
   }
 

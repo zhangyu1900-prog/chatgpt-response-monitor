@@ -3,6 +3,8 @@ import {
   FIRST_BYTE_WAIT_MS,
   LONG_RESPONSE_MS,
   MAX_HISTORY,
+  classifyFraudScore,
+  classifyVpnLatency,
   completeInteraction,
   createInteraction,
   failInteraction,
@@ -75,7 +77,75 @@ describe('metrics', () => {
       averageTotalMs: 2_333,
       medianTotalMs: 2_000,
       maxTotalMs: 4_000,
-      averageFirstByteMs: 200
+      averageFirstByteMs: 200,
+      p50FirstByteMs: 200,
+      p95FirstByteMs: 300,
+      maxFirstByteMs: 300,
+      vpnLatencyMs: 300,
+      vpnLatencyQuality: {
+        level: 'good',
+        color: 'green'
+      }
+    });
+  });
+
+  test('summarizes VPN latency from the latest 20 completed first-byte samples', () => {
+    const records = Array.from({ length: 25 }, (_, index) =>
+      completeInteraction(
+        markFirstByte(
+          createInteraction({ id: `r${index}`, startedAt: index * 10_000 }),
+          index * 10_000 + (index + 1) * 100
+        ),
+        index * 10_000 + 8_000
+      )
+    );
+
+    expect(summarizeHistory(records)).toMatchObject({
+      completedCount: 25,
+      p50FirstByteMs: 1_550,
+      p95FirstByteMs: 2_400,
+      maxFirstByteMs: 2_500,
+      vpnLatencyMs: 2_400,
+      vpnLatencyQuality: {
+        level: 'moderate',
+        color: 'yellow'
+      }
+    });
+  });
+
+  test('classifies VPN latency quality with green yellow and red thresholds', () => {
+    expect(classifyVpnLatency(null)).toMatchObject({ level: 'unknown', color: 'gray' });
+    expect(classifyVpnLatency(1_999)).toMatchObject({ level: 'good', color: 'green' });
+    expect(classifyVpnLatency(2_000)).toMatchObject({ level: 'moderate', color: 'yellow' });
+    expect(classifyVpnLatency(5_000)).toMatchObject({ level: 'moderate', color: 'yellow' });
+    expect(classifyVpnLatency(5_001)).toMatchObject({ level: 'poor', color: 'red' });
+  });
+
+  test('classifies fraud score risk with green yellow and red thresholds', () => {
+    expect(classifyFraudScore(null)).toMatchObject({
+      level: 'unknown',
+      symbol: '?',
+      color: 'gray'
+    });
+    expect(classifyFraudScore(30)).toMatchObject({
+      level: 'low',
+      symbol: '✓',
+      color: 'green'
+    });
+    expect(classifyFraudScore(31)).toMatchObject({
+      level: 'medium',
+      symbol: '?',
+      color: 'yellow'
+    });
+    expect(classifyFraudScore(70)).toMatchObject({
+      level: 'medium',
+      symbol: '?',
+      color: 'yellow'
+    });
+    expect(classifyFraudScore(71)).toMatchObject({
+      level: 'high',
+      symbol: '!',
+      color: 'red'
     });
   });
 

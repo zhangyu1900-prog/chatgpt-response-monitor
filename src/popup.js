@@ -1,10 +1,12 @@
 const elements = {
   refresh: document.getElementById('refresh'),
   clear: document.getElementById('clear'),
-  avgTotal: document.getElementById('avg-total'),
-  medianTotal: document.getElementById('median-total'),
-  maxTotal: document.getElementById('max-total'),
+  p50FirstByte: document.getElementById('p50-first-byte'),
+  vpnLatency: document.getElementById('vpn-latency'),
+  vpnDot: document.getElementById('vpn-dot'),
+  maxFirstByte: document.getElementById('max-first-byte'),
   ip: document.getElementById('ip'),
+  fraudIcon: document.getElementById('fraud-icon'),
   score: document.getElementById('score'),
   risk: document.getElementById('risk'),
   isp: document.getElementById('isp'),
@@ -35,15 +37,17 @@ function render(response) {
 
   const { summary, ipRisk, latest20 } = response.state;
 
-  elements.avgTotal.textContent = formatDuration(summary.averageTotalMs);
-  elements.medianTotal.textContent = formatDuration(summary.medianTotalMs);
-  elements.maxTotal.textContent = formatDuration(summary.maxTotalMs);
+  elements.p50FirstByte.textContent = formatDuration(summary.p50FirstByteMs);
+  elements.vpnLatency.textContent = formatDuration(summary.vpnLatencyMs);
+  setIndicator(elements.vpnDot, summary.vpnLatencyQuality, 'dot');
+  elements.maxFirstByte.textContent = formatDuration(summary.maxFirstByteMs);
 
   elements.ip.textContent = ipRisk?.ip || '--';
   elements.score.textContent =
     ipRisk?.fraudScore === null || ipRisk?.fraudScore === undefined
       ? '评分暂不可用'
       : `${ipRisk.fraudScore}/100`;
+  setIndicator(elements.fraudIcon, response.state.fraudRiskQuality, 'risk');
   elements.risk.textContent = ipRisk?.riskLabel || '--';
   elements.isp.textContent = ipRisk?.ispName || '--';
   elements.flags.textContent = formatFlags(ipRisk?.proxyFlags);
@@ -75,11 +79,10 @@ function renderRecords(records) {
       Number.isFinite(record.firstByteAt) ? record.firstByteAt - record.startedAt : null
     );
 
-    const total = document.createElement('span');
-    const endAt = record.completedAt ?? record.failedAt ?? null;
-    total.textContent = formatDuration(Number.isFinite(endAt) ? endAt - record.startedAt : null);
+    const vpnLatency = document.createElement('span');
+    vpnLatency.textContent = firstByte.textContent;
 
-    row.append(status, firstByte, total);
+    row.append(status, firstByte, vpnLatency);
     fragment.appendChild(row);
   }
 
@@ -87,11 +90,13 @@ function renderRecords(records) {
 }
 
 function renderUnavailable() {
-  elements.avgTotal.textContent = '--';
-  elements.medianTotal.textContent = '--';
-  elements.maxTotal.textContent = '--';
+  elements.p50FirstByte.textContent = '--';
+  elements.vpnLatency.textContent = '--';
+  setIndicator(elements.vpnDot, null, 'dot');
+  elements.maxFirstByte.textContent = '--';
   elements.ip.textContent = '--';
   elements.score.textContent = '评分暂不可用';
+  setIndicator(elements.fraudIcon, null, 'risk');
   elements.risk.textContent = '--';
   elements.isp.textContent = '--';
   elements.flags.textContent = '--';
@@ -123,6 +128,18 @@ function formatStatus(status) {
     return '生成中';
   }
   return '等待';
+}
+
+function setIndicator(element, quality, kind) {
+  const color = ['green', 'yellow', 'red', 'gray'].includes(quality?.color)
+    ? quality.color
+    : 'gray';
+  element.className = `${kind === 'risk' ? 'risk-icon' : 'status-dot'} indicator-${color}`;
+  element.title = quality?.tooltip || '暂无说明';
+  if (kind === 'risk') {
+    element.textContent = quality?.symbol || '?';
+    element.setAttribute('aria-label', quality?.label || '未知');
+  }
 }
 
 function formatFlags(flags = {}) {

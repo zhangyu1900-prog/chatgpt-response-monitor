@@ -1,6 +1,6 @@
 import { applyInteractionEvent, buildIpRiskRecord } from './background-state.js';
 import { fetchPublicIp } from './ip-service.js';
-import { summarizeHistory } from './metrics.js';
+import { classifyFraudScore, summarizeHistory } from './metrics.js';
 import { lookupScamalytics } from './scamalytics-client.js';
 
 const HISTORY_KEY = 'crm.history';
@@ -70,7 +70,8 @@ async function getState() {
     history,
     latest20: history.slice(-20).reverse(),
     summary: summarizeHistory(history),
-    ipRisk
+    ipRisk,
+    fraudRiskQuality: classifyFraudScore(ipRisk?.fraudScore)
   };
 }
 

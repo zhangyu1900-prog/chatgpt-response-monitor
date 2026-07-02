@@ -2,7 +2,7 @@
 
 A lightweight Manifest V3 Chrome extension for `chatgpt.com`.
 
-It shows ChatGPT web response timing in a small page overlay, displays the current public IP address, and looks up public IP risk metadata from Scamalytics.
+It shows ChatGPT web first-response timing and observed VPN latency quality in a small page overlay, displays the current public IP address, and looks up public IP risk metadata from Scamalytics.
 
 ## Privacy First
 
@@ -52,7 +52,25 @@ The content script injects a small page-world observer on `chatgpt.com`. The obs
 
 For streamed `fetch` responses, the observer reads a cloned response stream only to detect chunk timing. It does not decode, store, upload, or render response content.
 
-The background service worker stores the latest 100 metadata-only timing records in `chrome.storage.local`. The popup renders the latest 20 records and aggregate timing statistics.
+The background service worker stores the latest 100 metadata-only timing records in `chrome.storage.local`. The popup renders the latest 20 records and aggregate first-response timing statistics.
+
+## VPN Latency And Risk Indicators
+
+The extension does not run active speed tests. Its **VPN 延迟** value is the P95 first-response latency from the latest 20 completed ChatGPT interactions. This makes the metric low-impact because it reuses metadata already observed while you use ChatGPT.
+
+VPN latency light:
+
+- Green: latest-20 first-response P95 is less than 2 seconds.
+- Yellow: latest-20 first-response P95 is 2 to 5 seconds.
+- Red: latest-20 first-response P95 is greater than 5 seconds.
+
+Fraud score icon:
+
+- Green check: Scamalytics score 0 to 30.
+- Yellow question mark: Scamalytics score 31 to 70.
+- Red exclamation mark: Scamalytics score 71 to 100.
+
+Hover over either icon in the overlay or popup to see the threshold explanation.
 
 ## Permissions
 
@@ -73,9 +91,10 @@ The background service worker stores the latest 100 metadata-only timing records
 - Load the extension unpacked in Chrome or Edge Chromium.
 - Open `https://chatgpt.com`.
 - Confirm the overlay appears in the upper-right corner.
-- Send a normal prompt and confirm first response and total timing update.
-- Try a long response and confirm long-running timing remains readable.
-- Open the popup and confirm the latest 20 metadata records and aggregate stats render.
+- Send a normal prompt and confirm first response and VPN latency update.
+- Try several prompts and confirm the VPN latency light changes according to the latest-20 first-response P95 threshold.
+- Open the popup and confirm the latest 20 metadata records and aggregate first-response stats render.
+- Hover over the VPN latency light and fraud score icon to confirm their explanations appear.
 - Use **刷新 IP** to refresh IP risk metadata.
 - Use **清空** to clear local timing history.
 - Inspect `chrome.storage.local` and confirm no prompts, replies, request bodies, or response bodies are stored.

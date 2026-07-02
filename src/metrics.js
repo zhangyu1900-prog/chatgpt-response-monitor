@@ -1,6 +1,7 @@
 export const MAX_HISTORY = 100;
 export const FIRST_BYTE_WAIT_MS = 30_000;
 export const LONG_RESPONSE_MS = 180_000;
+export const VPN_LATENCY_SAMPLE_SIZE = 20;
 
 export function createInteraction({
   id,
@@ -85,18 +86,105 @@ export function summarizeHistory(records = []) {
   const firstByteValues = completedLatencies
     .map(({ latency }) => latency.firstByteMs)
     .filter(isNumber);
+  const latestFirstByteValues = completedLatencies
+    .map(({ latency }) => latency.firstByteMs)
+    .filter(isNumber)
+    .slice(-VPN_LATENCY_SAMPLE_SIZE);
+  const p95FirstByteMs = percentileNearestRank(latestFirstByteValues, 95);
 
   return {
     completedCount: completedLatencies.length,
     averageTotalMs: average(totalValues),
     medianTotalMs: median(totalValues),
     maxTotalMs: totalValues.length > 0 ? Math.max(...totalValues) : null,
-    averageFirstByteMs: average(firstByteValues)
+    averageFirstByteMs: average(firstByteValues),
+    p50FirstByteMs: median(latestFirstByteValues),
+    p95FirstByteMs,
+    maxFirstByteMs:
+      latestFirstByteValues.length > 0 ? Math.max(...latestFirstByteValues) : null,
+    vpnLatencyMs: p95FirstByteMs,
+    vpnLatencyQuality: classifyVpnLatency(p95FirstByteMs)
   };
 }
 
 export function trimHistory(records = [], limit = MAX_HISTORY) {
   return records.slice(Math.max(0, records.length - limit));
+}
+
+export function classifyVpnLatency(firstByteP95Ms) {
+  if (!isNumber(firstByteP95Ms)) {
+    return {
+      level: 'unknown',
+      color: 'gray',
+      label: '暂无数据',
+      tooltip: '还没有可用于评估 VPN 延迟质量的已完成首响记录。'
+    };
+  }
+
+  if (firstByteP95Ms < 2_000) {
+    return {
+      level: 'good',
+      color: 'green',
+      label: '良好',
+      tooltip: '绿色：最近 20 次 ChatGPT 首响 P95 小于 2 秒，VPN 访问延迟较好。'
+    };
+  }
+
+  if (firstByteP95Ms <= 5_000) {
+    return {
+      level: 'moderate',
+      color: 'yellow',
+      label: '一般',
+      tooltip: '黄色：最近 20 次 ChatGPT 首响 P95 为 2 到 5 秒，VPN 访问延迟一般。'
+    };
+  }
+
+  return {
+    level: 'poor',
+    color: 'red',
+    label: '偏高',
+    tooltip: '红色：最近 20 次 ChatGPT 首响 P95 超过 5 秒，VPN 访问延迟偏高。'
+  };
+}
+
+export function classifyFraudScore(fraudScore) {
+  if (!isNumber(fraudScore)) {
+    return {
+      level: 'unknown',
+      color: 'gray',
+      symbol: '?',
+      label: '未知',
+      tooltip: 'Scamalytics 欺诈评分暂不可用。'
+    };
+  }
+
+  if (fraudScore <= 30) {
+    return {
+      level: 'low',
+      color: 'green',
+      symbol: '✓',
+      label: '低',
+      tooltip: '绿色对号：Scamalytics 欺诈分 0-30，风险较低。'
+    };
+  }
+
+  if (fraudScore <= 70) {
+    return {
+      level: 'medium',
+      color: 'yellow',
+      symbol: '?',
+      label: '中',
+      tooltip: '黄色问号：Scamalytics 欺诈分 31-70，风险中等。'
+    };
+  }
+
+  return {
+    level: 'high',
+    color: 'red',
+    symbol: '!',
+    label: '高',
+    tooltip: '红色叹号：Scamalytics 欺诈分 71-100，风险较高。'
+  };
 }
 
 function average(values) {
@@ -120,6 +208,16 @@ function median(values) {
   }
 
   return Math.round((sorted[middle - 1] + sorted[middle]) / 2);
+}
+
+function percentileNearestRank(values, percentile) {
+  if (values.length === 0) {
+    return null;
+  }
+
+  const sorted = [...values].sort((a, b) => a - b);
+  const rank = Math.ceil((percentile / 100) * sorted.length);
+  return sorted[Math.min(sorted.length - 1, Math.max(0, rank - 1))];
 }
 
 function isNumber(value) {

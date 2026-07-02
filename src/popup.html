@@ -81,6 +81,36 @@
         text-overflow: ellipsis;
         white-space: nowrap;
       }
+      .value-with-indicator {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      .status-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        flex: 0 0 auto;
+        background: #8a8f87;
+        box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.06);
+      }
+      .risk-icon {
+        display: inline-grid;
+        place-items: center;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        flex: 0 0 auto;
+        color: #101315;
+        background: #8a8f87;
+        font-size: 11px;
+        font-weight: 800;
+      }
+      .indicator-green { background: #23c46b; }
+      .indicator-yellow { background: #f5c542; }
+      .indicator-red { background: #f05a4f; }
+      .indicator-gray { background: #8a8f87; color: #ffffff; }
       .risk {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -167,16 +197,19 @@
     <main>
       <section class="metrics" aria-label="统计">
         <div class="metric">
-          <div class="label">平均总耗时</div>
-          <div class="value" id="avg-total">--</div>
+          <div class="label">P50 首响</div>
+          <div class="value" id="p50-first-byte">--</div>
         </div>
         <div class="metric">
-          <div class="label">中位数</div>
-          <div class="value" id="median-total">--</div>
+          <div class="label">VPN 延迟</div>
+          <div class="value value-with-indicator">
+            <span class="status-dot indicator-gray" id="vpn-dot" title="暂无 VPN 延迟数据"></span>
+            <span id="vpn-latency">--</span>
+          </div>
         </div>
         <div class="metric">
-          <div class="label">最大值</div>
-          <div class="value" id="max-total">--</div>
+          <div class="label">最大首响</div>
+          <div class="value" id="max-first-byte">--</div>
         </div>
       </section>
       <section class="risk" aria-label="IP 风险">
@@ -186,7 +219,10 @@
         </div>
         <div>
           <div class="label">欺诈评分</div>
-          <div class="value" id="score">--</div>
+          <div class="value value-with-indicator">
+            <span class="risk-icon indicator-gray" id="fraud-icon" title="Scamalytics 欺诈评分暂不可用">?</span>
+            <span id="score">--</span>
+          </div>
         </div>
         <div>
           <div class="label">风险等级</div>
@@ -205,7 +241,7 @@
         <div class="history-header">
           <span>状态</span>
           <span>首响</span>
-          <span>总耗时</span>
+          <span>VPN 延迟</span>
         </div>
         <div id="records"></div>
       </section>
