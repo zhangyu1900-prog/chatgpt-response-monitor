@@ -2,6 +2,7 @@
   const INPAGE_SOURCE = 'crm-inpage-monitor';
   const CONTENT_SOURCE = 'crm-content';
   const FIRST_BYTE_WAIT_MS = 30_000;
+  const OVERLAY_DRAG_MARGIN = 8;
 
   let shadow = null;
   let collapsed = false;
@@ -79,6 +80,9 @@
           gap: 8px;
           padding: 8px 10px;
           background: rgba(255, 255, 255, 0.08);
+          cursor: move;
+          touch-action: none;
+          user-select: none;
         }
         .title {
           font-size: 12px;
@@ -89,6 +93,7 @@
         .actions {
           display: flex;
           gap: 4px;
+          cursor: default;
         }
         button {
           width: 26px;
@@ -195,19 +200,118 @@
       </section>
     `;
 
-    shadow.querySelector('[data-action="toggle"]').addEventListener('click', () => {
+    const panel = shadow.querySelector('.panel');
+    const topbar = shadow.querySelector('.topbar');
+    const toggleButton = shadow.querySelector('[data-action="toggle"]');
+    const refreshButton = shadow.querySelector('[data-action="refresh"]');
+
+    enablePanelDrag(panel, topbar);
+
+    toggleButton.addEventListener('click', () => {
       collapsed = !collapsed;
-      shadow.querySelector('.panel').classList.toggle('collapsed', collapsed);
-      shadow.querySelector('[data-action="toggle"]').textContent = collapsed ? '+' : '-';
+      panel.classList.toggle('collapsed', collapsed);
+      toggleButton.textContent = collapsed ? '+' : '-';
+      clampPanelToViewport(panel);
     });
 
-    shadow.querySelector('[data-action="refresh"]').addEventListener('click', () => {
+    refreshButton.addEventListener('click', () => {
       sendMessage({ type: 'CRM_REFRESH_IP' }).then(renderState).catch(() => {});
     });
 
     refreshOverlay();
     refreshTimer = window.setInterval(refreshOverlay, 1_000);
     window.addEventListener('pagehide', () => window.clearInterval(refreshTimer), { once: true });
+    window.addEventListener('resize', () => clampPanelToViewport(panel));
+  }
+
+  function enablePanelDrag(panel, topbar) {
+    const positionHelpers = globalThis.CRMOverlayPosition;
+    if (!panel || !topbar || !positionHelpers?.getDraggedPanelPosition) {
+      return;
+    }
+
+    let dragState = null;
+
+    topbar.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0 || isButtonTarget(event.target)) {
+        return;
+      }
+
+      const rect = panel.getBoundingClientRect();
+      dragState = {
+        pointerId: event.pointerId,
+        startPointer: { x: event.clientX, y: event.clientY },
+        startPosition: { left: rect.left, top: rect.top },
+        panelSize: { width: rect.width, height: rect.height }
+      };
+
+      panel.style.left = `${Math.round(rect.left)}px`;
+      panel.style.top = `${Math.round(rect.top)}px`;
+      panel.style.right = 'auto';
+      topbar.setPointerCapture?.(event.pointerId);
+      event.preventDefault();
+    });
+
+    topbar.addEventListener('pointermove', (event) => {
+      if (!dragState || event.pointerId !== dragState.pointerId) {
+        return;
+      }
+
+      const nextPosition = positionHelpers.getDraggedPanelPosition(
+        dragState.startPosition,
+        dragState.startPointer,
+        { x: event.clientX, y: event.clientY },
+        dragState.panelSize,
+        getViewportSize(),
+        OVERLAY_DRAG_MARGIN
+      );
+
+      panel.style.left = `${Math.round(nextPosition.left)}px`;
+      panel.style.top = `${Math.round(nextPosition.top)}px`;
+      event.preventDefault();
+    });
+
+    topbar.addEventListener('pointerup', endDrag);
+    topbar.addEventListener('pointercancel', endDrag);
+
+    function endDrag(event) {
+      if (!dragState || event.pointerId !== dragState.pointerId) {
+        return;
+      }
+
+      topbar.releasePointerCapture?.(event.pointerId);
+      dragState = null;
+    }
+  }
+
+  function clampPanelToViewport(panel) {
+    const positionHelpers = globalThis.CRMOverlayPosition;
+    if (!panel || !panel.style.left || !positionHelpers?.clampPanelPosition) {
+      return;
+    }
+
+    const rect = panel.getBoundingClientRect();
+    const nextPosition = positionHelpers.clampPanelPosition(
+      { left: rect.left, top: rect.top },
+      { width: rect.width, height: rect.height },
+      getViewportSize(),
+      OVERLAY_DRAG_MARGIN
+    );
+
+    panel.style.left = `${Math.round(nextPosition.left)}px`;
+    panel.style.top = `${Math.round(nextPosition.top)}px`;
+    panel.style.right = 'auto';
+  }
+
+  function getViewportSize() {
+    return {
+      width: window.innerWidth || document.documentElement.clientWidth,
+      height: window.innerHeight || document.documentElement.clientHeight
+    };
+  }
+
+  function isButtonTarget(target) {
+    return typeof target?.closest === 'function' && target.closest('button');
   }
 
   async function refreshOverlay() {
