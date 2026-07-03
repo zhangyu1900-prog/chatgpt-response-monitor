@@ -340,7 +340,10 @@
     setIndicator('vpnDot', vpnQuality, 'dot');
     setField('ip', formatIpWithLocation(ipRisk));
     setField('score', formatRiskScore(ipRisk));
-    setIndicator('fraudIcon', fraudQuality, 'risk');
+    const riskIcon = setIndicator('fraudIcon', fraudQuality, 'risk');
+    if (riskIcon) {
+      riskIcon.title = formatRiskTooltip(ipRisk, fraudQuality);
+    }
     setField('risk', formatRiskStatus(ipRisk));
   }
 
@@ -407,6 +410,24 @@
     return formatProviderError(ipRisk?.providerError) || '--';
   }
 
+  function formatRiskTooltip(ipRisk, quality) {
+    const parts = [];
+    if (quality?.tooltip) {
+      parts.push(quality.tooltip);
+    }
+    if (ipRisk?.source) {
+      const suffix = ipRisk.riskScoreKind === 'estimated' ? '（估算）' : '';
+      parts.push(`数据源：${ipRisk.source}${suffix}`);
+    }
+    if (Number.isFinite(ipRisk?.checkedAt)) {
+      parts.push(`刷新：${new Date(ipRisk.checkedAt).toLocaleString('zh-CN')}`);
+    }
+    if (ipRisk?.providerError?.message) {
+      parts.push(`错误：${ipRisk.providerError.message}`);
+    }
+    return parts.join('\n') || '暂无说明';
+  }
+
   function formatRiskLabel(label) {
     if (label === 'low') {
       return '低';
@@ -459,6 +480,7 @@
       element.textContent = quality.symbol || '?';
       element.setAttribute('aria-label', quality.label || '未知');
     }
+    return element;
   }
 
   function sanitizeErrorKind(value) {

@@ -75,7 +75,9 @@ function render(response) {
   elements.ip.textContent = ipRisk?.ip || '--';
   elements.geoLocation.textContent = ipRisk?.geoLocation?.display || '--';
   elements.score.textContent = formatRiskScore(ipRisk);
-  setIndicator(elements.fraudIcon, response.state.ipRiskQuality || response.state.fraudRiskQuality, 'risk');
+  const ipRiskQuality = response.state.ipRiskQuality || response.state.fraudRiskQuality;
+  setIndicator(elements.fraudIcon, ipRiskQuality, 'risk');
+  elements.fraudIcon.title = formatRiskTooltip(ipRisk, ipRiskQuality);
   elements.risk.textContent = formatRiskStatus(ipRisk);
   elements.isp.textContent = ipRisk?.ispName || '--';
   elements.flags.textContent = formatFlags(ipRisk?.proxyFlags);
@@ -170,6 +172,24 @@ function formatRiskStatus(ipRisk) {
     return formatRiskLabel(ipRisk.riskLabel);
   }
   return formatProviderError(ipRisk?.providerError) || '--';
+}
+
+function formatRiskTooltip(ipRisk, quality) {
+  const parts = [];
+  if (quality?.tooltip) {
+    parts.push(quality.tooltip);
+  }
+  if (ipRisk?.source) {
+    const suffix = ipRisk.riskScoreKind === 'estimated' ? '（估算）' : '';
+    parts.push(`数据源：${ipRisk.source}${suffix}`);
+  }
+  if (Number.isFinite(ipRisk?.checkedAt)) {
+    parts.push(`刷新：${new Date(ipRisk.checkedAt).toLocaleString('zh-CN')}`);
+  }
+  if (ipRisk?.providerError?.message) {
+    parts.push(`错误：${ipRisk.providerError.message}`);
+  }
+  return parts.join('\n') || '暂无说明';
 }
 
 function formatRiskLabel(label) {
