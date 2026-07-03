@@ -69,12 +69,15 @@ describe('background state helpers', () => {
     expect(JSON.stringify(history)).not.toContain('private');
   });
 
-  test('combines public IP and Scamalytics metadata', () => {
+  test('combines public IP and provider risk metadata', () => {
     const record = buildIpRiskRecord(
       { ip: '203.0.113.10', checkedAt: 1_000, source: 'api.ipify.org', errorKind: null },
       {
         ip: '203.0.113.10',
         checkedAt: 1_100,
+        source: 'proxycheck.io',
+        riskScore: 12,
+        riskScoreKind: 'provider',
         fraudScore: 12,
         riskLabel: 'low',
         ispName: 'Example ISP',
@@ -90,8 +93,9 @@ describe('background state helpers', () => {
           longitude: 139.6917,
           display: 'Japan Tokyo'
         },
-        proxyFlags: { proxy: false, vpn: true, tor: false },
-        lookupUrl: 'https://scamalytics.com/ip/203.0.113.10',
+        proxyFlags: { proxy: false, vpn: true, tor: false, datacenter: false, abuser: false },
+        lookupUrl: 'https://proxycheck.io/v3/203.0.113.10?vpn=1&asn=1&risk=1',
+        providerError: null,
         errorKind: null
       }
     );
@@ -99,7 +103,10 @@ describe('background state helpers', () => {
     expect(record).toEqual({
       ip: '203.0.113.10',
       checkedAt: 1_100,
-      source: 'api.ipify.org',
+      source: 'proxycheck.io',
+      ipSource: 'api.ipify.org',
+      riskScore: 12,
+      riskScoreKind: 'provider',
       fraudScore: 12,
       riskLabel: 'low',
       ispName: 'Example ISP',
@@ -115,9 +122,56 @@ describe('background state helpers', () => {
         longitude: 139.6917,
         display: 'Japan Tokyo'
       },
-      proxyFlags: { proxy: false, vpn: true, tor: false },
-      lookupUrl: 'https://scamalytics.com/ip/203.0.113.10',
+      proxyFlags: { proxy: false, vpn: true, tor: false, datacenter: false, abuser: false },
+      lookupUrl: 'https://proxycheck.io/v3/203.0.113.10?vpn=1&asn=1&risk=1',
+      providerError: null,
       errorKind: null
+    });
+  });
+
+  test('keeps previous usable provider result when a refresh is rate limited', () => {
+    const previous = {
+      ip: '203.0.113.10',
+      checkedAt: 1_000,
+      source: 'proxycheck.io',
+      ipSource: 'api.ipify.org',
+      riskScore: 12,
+      riskScoreKind: 'provider',
+      fraudScore: 12,
+      riskLabel: 'low',
+      ispName: 'Example ISP',
+      organizationName: null,
+      geoLocation: null,
+      proxyFlags: { proxy: false, vpn: false, tor: false, datacenter: false, abuser: false },
+      lookupUrl: 'https://proxycheck.io/v3/203.0.113.10?vpn=1&asn=1&risk=1',
+      providerError: null,
+      errorKind: null
+    };
+
+    const record = buildIpRiskRecord(
+      { ip: '203.0.113.10', checkedAt: 2_000, source: 'api.ipify.org', errorKind: null },
+      {
+        ip: '203.0.113.10',
+        checkedAt: 2_100,
+        source: 'proxycheck.io',
+        riskScore: null,
+        riskScoreKind: null,
+        fraudScore: null,
+        providerError: { provider: 'proxycheck.io', kind: 'rate_limited', message: null },
+        errorKind: 'proxycheck_rate_limited'
+      },
+      previous
+    );
+
+    expect(record).toMatchObject({
+      ip: '203.0.113.10',
+      checkedAt: 2_100,
+      source: 'proxycheck.io',
+      ipSource: 'api.ipify.org',
+      riskScore: 12,
+      fraudScore: 12,
+      providerError: { provider: 'proxycheck.io', kind: 'rate_limited' },
+      errorKind: 'proxycheck_rate_limited'
     });
   });
 
@@ -133,13 +187,17 @@ describe('background state helpers', () => {
       ip: null,
       checkedAt: 1_000,
       source: null,
+      ipSource: null,
+      riskScore: null,
+      riskScoreKind: null,
       fraudScore: null,
       riskLabel: null,
       ispName: null,
       organizationName: null,
       geoLocation: null,
-      proxyFlags: { proxy: false, vpn: false, tor: false },
+      proxyFlags: { proxy: false, vpn: false, tor: false, datacenter: false, abuser: false },
       lookupUrl: null,
+      providerError: null,
       errorKind: 'ip_lookup_failed'
     });
   });

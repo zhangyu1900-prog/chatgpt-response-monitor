@@ -12,6 +12,10 @@ const elements = {
   risk: document.getElementById('risk'),
   isp: document.getElementById('isp'),
   flags: document.getElementById('flags'),
+  proxycheckKey: document.getElementById('proxycheck-key'),
+  proxycheckKeyStatus: document.getElementById('proxycheck-key-status'),
+  saveKey: document.getElementById('save-key'),
+  clearKey: document.getElementById('clear-key'),
   records: document.getElementById('records')
 };
 
@@ -28,6 +32,31 @@ elements.clear.addEventListener('click', async () => {
   render(await sendMessage({ type: 'CRM_CLEAR_HISTORY' }));
 });
 
+elements.saveKey.addEventListener('click', async () => {
+  elements.saveKey.disabled = true;
+  try {
+    render(
+      await sendMessage({
+        type: 'CRM_SAVE_SETTINGS',
+        settings: { proxycheckApiKey: elements.proxycheckKey.value }
+      })
+    );
+    elements.proxycheckKey.value = '';
+  } finally {
+    elements.saveKey.disabled = false;
+  }
+});
+
+elements.clearKey.addEventListener('click', async () => {
+  elements.clearKey.disabled = true;
+  try {
+    render(await sendMessage({ type: 'CRM_CLEAR_PROXYCHECK_KEY' }));
+    elements.proxycheckKey.value = '';
+  } finally {
+    elements.clearKey.disabled = false;
+  }
+});
+
 sendMessage({ type: 'CRM_GET_STATE' }).then(render).catch(renderUnavailable);
 
 function render(response) {
@@ -36,7 +65,7 @@ function render(response) {
     return;
   }
 
-  const { summary, ipRisk, latest20 } = response.state;
+  const { summary, ipRisk, latest20, settings } = response.state;
 
   elements.p50FirstByte.textContent = formatDuration(summary.p50FirstByteMs);
   elements.vpnLatency.textContent = formatDuration(summary.vpnLatencyMs);
@@ -45,14 +74,12 @@ function render(response) {
 
   elements.ip.textContent = ipRisk?.ip || '--';
   elements.geoLocation.textContent = ipRisk?.geoLocation?.display || '--';
-  elements.score.textContent =
-    ipRisk?.fraudScore === null || ipRisk?.fraudScore === undefined
-      ? '评分暂不可用'
-      : `${ipRisk.fraudScore}/100`;
-  setIndicator(elements.fraudIcon, response.state.fraudRiskQuality, 'risk');
-  elements.risk.textContent = ipRisk?.riskLabel || '--';
+  elements.score.textContent = formatRiskScore(ipRisk);
+  setIndicator(elements.fraudIcon, response.state.ipRiskQuality || response.state.fraudRiskQuality, 'risk');
+  elements.risk.textContent = formatRiskStatus(ipRisk);
   elements.isp.textContent = ipRisk?.ispName || '--';
   elements.flags.textContent = formatFlags(ipRisk?.proxyFlags);
+  renderSettings(settings);
 
   renderRecords(latest20 || []);
 }
@@ -98,12 +125,20 @@ function renderUnavailable() {
   elements.maxFirstByte.textContent = '--';
   elements.ip.textContent = '--';
   elements.geoLocation.textContent = '--';
-  elements.score.textContent = '评分暂不可用';
+  elements.score.textContent = '风险分暂不可用';
   setIndicator(elements.fraudIcon, null, 'risk');
   elements.risk.textContent = '--';
   elements.isp.textContent = '--';
   elements.flags.textContent = '--';
+  renderSettings(null);
   renderRecords([]);
+}
+
+function renderSettings(settings) {
+  const hasKey = Boolean(settings?.hasProxycheckApiKey);
+  elements.proxycheckKeyStatus.textContent = hasKey
+    ? '已保存，将优先使用你的免费 key'
+    : '未保存，可留空使用匿名免费额度';
 }
 
 function sendMessage(message) {
@@ -118,6 +153,52 @@ function formatDuration(ms) {
     return `${Math.max(0, Math.round(ms))} ms`;
   }
   return `${(ms / 1_000).toFixed(1)} s`;
+}
+
+function formatRiskScore(ipRisk) {
+  const score = Number.isFinite(ipRisk?.riskScore) ? ipRisk.riskScore : ipRisk?.fraudScore;
+  if (!Number.isFinite(score)) {
+    return formatProviderError(ipRisk?.providerError) || '风险分暂不可用';
+  }
+
+  const prefix = ipRisk?.riskScoreKind === 'estimated' ? '约 ' : '';
+  return `${prefix}${score}/100`;
+}
+
+function formatRiskStatus(ipRisk) {
+  if (ipRisk?.riskLabel) {
+    return formatRiskLabel(ipRisk.riskLabel);
+  }
+  return formatProviderError(ipRisk?.providerError) || '--';
+}
+
+function formatRiskLabel(label) {
+  if (label === 'low') {
+    return '低';
+  }
+  if (label === 'medium') {
+    return '中';
+  }
+  if (label === 'high') {
+    return '高';
+  }
+  return label;
+}
+
+function formatProviderError(providerError) {
+  if (providerError?.kind === 'rate_limited') {
+    return '额度受限';
+  }
+  if (providerError?.kind === 'forbidden') {
+    return '数据源拒绝';
+  }
+  if (providerError?.kind === 'network_error') {
+    return '网络不可用';
+  }
+  if (providerError?.kind === 'all_providers_failed') {
+    return '查询失败';
+  }
+  return providerError ? '查询失败' : null;
 }
 
 function formatStatus(status) {
@@ -150,5 +231,7 @@ function formatFlags(flags = {}) {
   if (flags.proxy) active.push('Proxy');
   if (flags.vpn) active.push('VPN');
   if (flags.tor) active.push('Tor');
+  if (flags.datacenter) active.push('Datacenter');
+  if (flags.abuser) active.push('Abuser');
   return active.length ? active.join(' / ') : '未标记';
 }

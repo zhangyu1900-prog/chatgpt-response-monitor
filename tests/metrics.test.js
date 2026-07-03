@@ -4,6 +4,7 @@ import {
   LONG_RESPONSE_MS,
   MAX_HISTORY,
   classifyFraudScore,
+  classifyIpRiskScore,
   classifyVpnLatency,
   completeInteraction,
   createInteraction,
@@ -146,6 +147,23 @@ describe('metrics', () => {
       level: 'high',
       symbol: '!',
       color: 'red'
+    });
+  });
+  test('classifies estimated IP risk score and provider errors', () => {
+    expect(classifyIpRiskScore(45, { riskScoreKind: 'estimated' })).toMatchObject({
+      level: 'medium',
+      color: 'yellow',
+      tooltip: '黄色问号：估算 IP 风险分 31-70，风险中等。'
+    });
+    expect(
+      classifyIpRiskScore(null, {
+        providerError: { provider: 'proxycheck.io', kind: 'rate_limited' }
+      })
+    ).toMatchObject({
+      level: 'unknown',
+      color: 'gray',
+      label: '额度受限',
+      tooltip: 'IP 风险数据源免费额度受限，当前保留上一次可用结果或显示未知。'
     });
   });
 

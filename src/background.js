@@ -1,10 +1,12 @@
 import { applyInteractionEvent, buildIpRiskRecord } from './background-state.js';
 import { fetchPublicIp } from './ip-service.js';
-import { classifyFraudScore, summarizeHistory } from './metrics.js';
-import { lookupScamalytics } from './scamalytics-client.js';
+import { classifyIpRiskScore, summarizeHistory } from './metrics.js';
+import { lookupIpRisk } from './ip-risk-service.js';
+import { createPublicSettings, sanitizeSettings } from './settings.js';
 
 const HISTORY_KEY = 'crm.history';
 const IP_RISK_KEY = 'crm.ipRisk';
+const SETTINGS_KEY = 'crm.settings';
 const MIN_HISTORY_WRITE_INTERVAL_MS = 2_000;
 
 let pendingHistory = null;
@@ -53,6 +55,16 @@ async function handleMessage(message) {
     return { ok: true, state: await getState() };
   }
 
+  if (message.type === 'CRM_SAVE_SETTINGS') {
+    await saveSettings(message.settings);
+    return { ok: true, state: await getState() };
+  }
+
+  if (message.type === 'CRM_CLEAR_PROXYCHECK_KEY') {
+    await saveSettings({ proxycheckApiKey: '' });
+    return { ok: true, state: await getState() };
+  }
+
   return { ok: false, error: 'unknown_message' };
 }
 
@@ -64,21 +76,35 @@ async function handleRecordEvent(event) {
 
 async function getState() {
   await flushHistory();
-  const [history, ipRisk] = await Promise.all([readHistory(), readIpRisk()]);
+  const [history, ipRisk, settings] = await Promise.all([
+    readHistory(),
+    readIpRisk(),
+    readSettings()
+  ]);
+  const ipRiskQuality = classifyIpRiskScore(ipRisk?.riskScore ?? ipRisk?.fraudScore, {
+    riskScoreKind: ipRisk?.riskScoreKind,
+    providerError: ipRisk?.providerError
+  });
 
   return {
     history,
     latest20: history.slice(-20).reverse(),
     summary: summarizeHistory(history),
     ipRisk,
-    fraudRiskQuality: classifyFraudScore(ipRisk?.fraudScore)
+    settings: createPublicSettings(settings),
+    ipRiskQuality,
+    fraudRiskQuality: ipRiskQuality
   };
 }
 
 async function refreshIpRisk() {
   const ipRecord = await fetchPublicIp();
-  const riskRecord = ipRecord.ip ? await lookupScamalytics(ipRecord.ip) : null;
-  await storageSet({ [IP_RISK_KEY]: buildIpRiskRecord(ipRecord, riskRecord) });
+  const previousIpRisk = await readIpRisk();
+  const settings = await readSettings();
+  const riskRecord = ipRecord.ip
+    ? await lookupIpRisk(ipRecord.ip, { proxycheckApiKey: settings.proxycheckApiKey })
+    : null;
+  await storageSet({ [IP_RISK_KEY]: buildIpRiskRecord(ipRecord, riskRecord, previousIpRisk) });
 }
 
 async function scheduleHistoryWrite(history) {
@@ -121,6 +147,15 @@ async function readHistory() {
 async function readIpRisk() {
   const result = await storageGet(IP_RISK_KEY);
   return result[IP_RISK_KEY] || buildIpRiskRecord({ ip: null, checkedAt: 0, source: null, errorKind: null });
+}
+
+async function readSettings() {
+  const result = await storageGet(SETTINGS_KEY);
+  return sanitizeSettings(result[SETTINGS_KEY] || {});
+}
+
+async function saveSettings(settings) {
+  await storageSet({ [SETTINGS_KEY]: sanitizeSettings(settings) });
 }
 
 function storageGet(keys) {

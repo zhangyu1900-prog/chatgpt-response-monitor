@@ -8,7 +8,7 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run test && node --check src/background.js && node --check src/content.js && node --check src/inpage-monitor.js && node --check src/overlay-position.js && node --check src/popup.js"
+    "check": "npm run test && node --check src/background.js && node --check src/content.js && node --check src/inpage-monitor.js && node --check src/ip-risk-record.js && node --check src/ip-risk-service.js && node --check src/overlay-position.js && node --check src/popup.js && node --check src/providers/ipapi-client.js && node --check src/providers/proxycheck-client.js && node --check src/settings.js"
   },
   "keywords": [
     "chrome-extension",

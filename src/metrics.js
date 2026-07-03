@@ -147,34 +147,36 @@ export function classifyVpnLatency(firstByteP95Ms) {
   };
 }
 
-export function classifyFraudScore(fraudScore) {
-  if (!isNumber(fraudScore)) {
+export function classifyIpRiskScore(riskScore, { riskScoreKind = 'provider', providerError = null } = {}) {
+  if (!isNumber(riskScore)) {
     return {
       level: 'unknown',
       color: 'gray',
       symbol: '?',
-      label: '未知',
-      tooltip: 'Scamalytics 欺诈评分暂不可用。'
+      label: providerError?.kind === 'rate_limited' ? '额度受限' : '未知',
+      tooltip: formatIpRiskUnavailableTooltip(providerError)
     };
   }
 
-  if (fraudScore <= 30) {
+  const scoreName = riskScoreKind === 'estimated' ? '估算 IP 风险分' : 'IP 风险分';
+
+  if (riskScore <= 30) {
     return {
       level: 'low',
       color: 'green',
       symbol: '✓',
       label: '低',
-      tooltip: '绿色对号：Scamalytics 欺诈分 0-30，风险较低。'
+      tooltip: `绿色对号：${scoreName} 0-30，风险较低。`
     };
   }
 
-  if (fraudScore <= 70) {
+  if (riskScore <= 70) {
     return {
       level: 'medium',
       color: 'yellow',
       symbol: '?',
       label: '中',
-      tooltip: '黄色问号：Scamalytics 欺诈分 31-70，风险中等。'
+      tooltip: `黄色问号：${scoreName} 31-70，风险中等。`
     };
   }
 
@@ -183,10 +185,26 @@ export function classifyFraudScore(fraudScore) {
     color: 'red',
     symbol: '!',
     label: '高',
-    tooltip: '红色叹号：Scamalytics 欺诈分 71-100，风险较高。'
+    tooltip: `红色叹号：${scoreName} 71-100，风险较高。`
   };
 }
 
+export function classifyFraudScore(fraudScore) {
+  return classifyIpRiskScore(fraudScore);
+}
+
+function formatIpRiskUnavailableTooltip(providerError) {
+  if (providerError?.kind === 'rate_limited') {
+    return 'IP 风险数据源免费额度受限，当前保留上一次可用结果或显示未知。';
+  }
+  if (providerError?.kind === 'forbidden') {
+    return 'IP 风险数据源拒绝了本次请求。';
+  }
+  if (providerError?.kind === 'network_error') {
+    return 'IP 风险数据源网络请求失败。';
+  }
+  return 'IP 风险分暂不可用。';
+}
 function average(values) {
   if (values.length === 0) {
     return null;

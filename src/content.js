@@ -186,9 +186,9 @@
             <div class="value" data-field="ip">--</div>
           </div>
           <div class="row">
-            <div class="label">欺诈评分</div>
+            <div class="label">IP 风险分</div>
             <div class="value value-with-indicator">
-              <span class="risk-icon indicator-gray" data-field="fraudIcon" title="Scamalytics 欺诈评分暂不可用">?</span>
+              <span class="risk-icon indicator-gray" data-field="fraudIcon" title="IP 风险分暂不可用">?</span>
               <span data-field="score">--</span>
             </div>
           </div>
@@ -333,15 +333,15 @@
     const ipRisk = state.ipRisk || {};
     const summary = state.summary || {};
     const vpnQuality = summary.vpnLatencyQuality || {};
-    const fraudQuality = state.fraudRiskQuality || {};
+    const fraudQuality = state.ipRiskQuality || state.fraudRiskQuality || {};
 
     setField('firstByte', formatFirstByte(latency));
     setField('vpnLatency', formatDuration(summary.vpnLatencyMs));
     setIndicator('vpnDot', vpnQuality, 'dot');
     setField('ip', formatIpWithLocation(ipRisk));
-    setField('score', ipRisk.fraudScore === null || ipRisk.fraudScore === undefined ? '评分暂不可用' : `${ipRisk.fraudScore}/100`);
+    setField('score', formatRiskScore(ipRisk));
     setIndicator('fraudIcon', fraudQuality, 'risk');
-    setField('risk', ipRisk.riskLabel || '--');
+    setField('risk', formatRiskStatus(ipRisk));
   }
 
   function sendMessage(message) {
@@ -389,6 +389,51 @@
 
     const location = ipRisk.geoLocation?.display;
     return location ? `${ipRisk.ip} · ${location}` : ipRisk.ip;
+  }
+  function formatRiskScore(ipRisk) {
+    const score = Number.isFinite(ipRisk?.riskScore) ? ipRisk.riskScore : ipRisk?.fraudScore;
+    if (!Number.isFinite(score)) {
+      return formatProviderError(ipRisk?.providerError) || '风险分暂不可用';
+    }
+
+    const prefix = ipRisk?.riskScoreKind === 'estimated' ? '约 ' : '';
+    return `${prefix}${score}/100`;
+  }
+
+  function formatRiskStatus(ipRisk) {
+    if (ipRisk?.riskLabel) {
+      return formatRiskLabel(ipRisk.riskLabel);
+    }
+    return formatProviderError(ipRisk?.providerError) || '--';
+  }
+
+  function formatRiskLabel(label) {
+    if (label === 'low') {
+      return '低';
+    }
+    if (label === 'medium') {
+      return '中';
+    }
+    if (label === 'high') {
+      return '高';
+    }
+    return label;
+  }
+
+  function formatProviderError(providerError) {
+    if (providerError?.kind === 'rate_limited') {
+      return '额度受限';
+    }
+    if (providerError?.kind === 'forbidden') {
+      return '数据源拒绝';
+    }
+    if (providerError?.kind === 'network_error') {
+      return '网络不可用';
+    }
+    if (providerError?.kind === 'all_providers_failed') {
+      return '查询失败';
+    }
+    return providerError ? '查询失败' : null;
   }
 
   function setField(name, value) {

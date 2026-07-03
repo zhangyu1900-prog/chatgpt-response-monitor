@@ -8,7 +8,8 @@
     "https://chatgpt.com/*",
     "https://api.ipify.org/*",
     "https://api64.ipify.org/*",
-    "https://scamalytics.com/*"
+    "https://proxycheck.io/*",
+    "https://api.ipapi.is/*"
   ],
   "background": {
     "service_worker": "src/background.js",

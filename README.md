@@ -1,8 +1,8 @@
 # chatgpt-response-monitor
 
-一个轻量级 Manifest V3 Chrome 扩展，用于在 `chatgpt.com` 页面内显示 ChatGPT 网页版交互首响、VPN 延迟质量、当前公网 IP 和 Scamalytics 公网 IP 风险信息。
+一个轻量级 Manifest V3 Chrome 扩展，用于在 `chatgpt.com` 页面内显示 ChatGPT 网页版交互首响、VPN 延迟质量、当前公网 IP 和免费 IP 风险数据源返回的代理/VPN 风险信息。
 
-> 本项目不隶属于 OpenAI、ChatGPT、Scamalytics 或 ipify。
+> 本项目不隶属于 OpenAI、ChatGPT、proxycheck.io、ipapi.is、Scamalytics 或 ipify。
 
 ## 功能
 
@@ -12,11 +12,11 @@
 - 显示 `VPN 延迟`：最近 20 次已完成交互的首响 P95。
 - 使用圆形小灯标记 VPN 延迟质量。
 - 显示当前公网 IP。
-- 在 Scamalytics 页面可解析时，在公网 IP 旁显示地理位置。
-- 查询并展示 Scamalytics 欺诈评分。
-- 使用对号、问号、叹号标记 IP 欺诈风险。
-- popup 展示最近 20 条元数据记录和统计指标。
-- 支持手动刷新 IP 风险和清空本地历史。
+- 使用 proxycheck.io 查询 IP 风险分、代理/VPN/Tor 标记和地理位置。
+- proxycheck.io 不可用或额度受限时，fallback 到 ipapi.is 并基于安全标记估算 IP 风险分。
+- 使用对号、问号、叹号标记 IP 风险高低。
+- popup 展示最近 20 条元数据记录、统计指标和 IP 风险详情。
+- 支持手动刷新 IP 风险、清空本地历史，以及可选保存 proxycheck.io API key。
 - 浮窗顶部栏支持当前页面内拖动，刷新页面后恢复默认右上角位置。
 
 ## 隐私优先
@@ -39,14 +39,16 @@
 - 请求通道类型，例如 `fetch`、`xhr`、`websocket`
 - 请求状态和错误类型
 - 当前公网 IP 查询结果
-- Scamalytics 页面可解析到的地理位置字段
-- Scamalytics 返回的公网 IP 风险字段
+- IP 风险分、风险来源、代理/VPN/Tor/机房/滥用标记
+- 数据源返回的公开地理位置字段
+- 可选的 proxycheck.io API key，仅保存到 `chrome.storage.local`
 
-公网 IP 查询会访问：
+公网 IP 和 IP 风险查询会访问：
 
 - `https://api.ipify.org?format=json`
 - `https://api64.ipify.org?format=json`
-- `https://scamalytics.com/ip/<IP>`
+- `https://proxycheck.io/v3/<IP>?vpn=1&asn=1&risk=1`
+- `https://api.ipapi.is/?q=<IP>`
 
 ## VPN 延迟与风险图标
 
@@ -58,25 +60,32 @@ VPN 延迟小灯：
 - 黄色：最近 20 次首响 P95 为 2 到 5 秒。
 - 红色：最近 20 次首响 P95 大于 5 秒。
 
-Scamalytics 欺诈风险图标：
+IP 风险图标：
 
-- 绿色对号：欺诈分 0 到 30。
-- 黄色问号：欺诈分 31 到 70。
-- 红色叹号：欺诈分 71 到 100。
+- 绿色对号：IP 风险分 0 到 30。
+- 黄色问号：IP 风险分 31 到 70。
+- 红色叹号：IP 风险分 71 到 100。
+- 灰色问号：所有免费数据源均不可用，或当前免费额度受限。
 
-鼠标悬停在图标上可以看到简短说明。
+鼠标悬停在图标上可以看到简短说明。如果分数来自 ipapi.is fallback，界面会显示为 `约 45/100`，表示它是根据安全标记估算出的风险分。
 
-## 地理位置显示
+## 免费数据源
 
-公网 IP 右侧的位置来自已有的 Scamalytics IP 查询结果，不会新增地理位置 API 请求。
+默认主数据源是 proxycheck.io。无 key 时会使用匿名免费额度；如果你注册了免费账号，可以在 popup 中填写自己的 proxycheck.io API key，以获得更稳定的免费额度。
 
-如果 Scamalytics 页面能解析到 `Country Name` 和 `City`，浮窗会显示类似：
+fallback 数据源是 ipapi.is。它不需要 key，匿名免费额度可用于低频个人使用，并提供 `is_proxy`、`is_vpn`、`is_tor`、`is_datacenter`、`is_abuser` 等安全标记。
 
-```text
-1.2.3.4 · Japan Tokyo
-```
+本扩展不再依赖 Scamalytics 公开 HTML 页面解析。Scamalytics 相关代码暂时保留为迁移参考，默认查询链路不会使用它。
 
-如果 Scamalytics 查询失败、返回 403，或页面没有地理字段，扩展会保持原来的 IP 显示，不影响首响、VPN 延迟或历史记录。
+## API key 是什么
+
+API key 可以理解成某个网站发给你的“访问凭证”。proxycheck.io 用它识别是谁在使用免费额度。
+
+- 不填 key：插件仍可尝试匿名免费查询，适合低频个人使用。
+- 填 key：插件会在查询 proxycheck.io 时带上你的 key，额度更稳定。
+- key 只保存在本机 Chrome 的 `chrome.storage.local` 中。
+- 仓库不会包含任何 key，历史记录也不会保存 key。
+- popup 只显示“已保存/未保存”，不会把已保存 key 明文回显出来。
 
 ## 浮窗拖动
 
@@ -109,10 +118,15 @@ npm run check
 - `src/inpage-monitor.js`：页面主环境中的请求时序观察器。
 - `src/content.js`：Shadow DOM 浮窗和页面到扩展的桥接层。
 - `src/overlay-position.js`：浮窗拖动时的位置计算和边界限制。
-- `src/background.js`：本地存储、历史记录、公网 IP 查询和 Scamalytics 查询。
+- `src/background.js`：本地存储、历史记录、公网 IP 查询和 IP 风险查询。
 - `src/metrics.js`：首响、VPN 延迟 P95、统计和风险分级。
 - `src/ip-service.js`：公网 IP 查询和 fallback。
-- `src/scamalytics-client.js`：Scamalytics 查询和 HTML 解析。
+- `src/ip-risk-service.js`：IP 风险 provider 调度和 fallback。
+- `src/ip-risk-record.js`：统一 IP 风险记录结构和通用映射 helper。
+- `src/providers/proxycheck-client.js`：proxycheck.io API 客户端。
+- `src/providers/ipapi-client.js`：ipapi.is API 客户端和估算风险分。
+- `src/settings.js`：本地设置清洗和公开状态 helper。
+- `src/scamalytics-client.js`：旧 Scamalytics HTML 解析，暂保留为迁移参考。
 - `src/popup.html`、`src/popup.js`：扩展 popup。
 - `tests/`：单元测试。
 - `docs/superpowers/`：设计和实施计划记录。
@@ -125,10 +139,11 @@ npm run check
 - 发送普通问题，确认首响更新。
 - 多发送几次问题，确认 VPN 延迟和小灯状态更新。
 - 打开 popup，确认最近记录、P50 首响、VPN 延迟、最大首响显示正常。
-- 如果 Scamalytics 返回地理字段，确认 IP 旁或 popup 中出现位置；否则确认显示为 `--` 或仅显示 IP。
-- 点击“刷新 IP”，确认 IP 风险信息刷新或显示不可用状态。
+- 点击“刷新 IP”，确认 IP 风险分、位置、代理/VPN/Tor 标记刷新，或明确显示“额度受限/数据源拒绝/网络不可用”。
+- 在 popup 中保存一个 proxycheck.io API key，确认状态变为“已保存”，刷新后不会明文回显 key。
+- 点击“清除”删除 proxycheck.io API key，确认状态回到“未保存”。
 - 点击“清空”，确认历史记录被清空。
-- 鼠标悬停在 VPN 延迟小灯和欺诈风险图标上，确认说明出现。
+- 鼠标悬停在 VPN 延迟小灯和 IP 风险图标上，确认说明出现。
 - 检查 `chrome.storage.local`，确认没有 prompt、回复正文、请求体或响应体。
 
 ## Gemini 支持计划
@@ -143,7 +158,8 @@ Gemini 支持已经保存为后续计划，当前版本尚未实现。计划见�
 - 当前版本只支持 Chrome 和 Edge Chromium。
 - 当前版本只监控 `chatgpt.com`。
 - `VPN 延迟` 是浏览器侧观测到的 ChatGPT 首响 P95，不是纯网络 ping。
-- Scamalytics 页面结构或访问限制可能变化；解析失败时会显示评分暂不可用。
+- 免费 IP 风险数据源可能有匿名额度限制；如果额度受限，可填写自己的 proxycheck.io 免费 API key。
+- ipapi.is fallback 风险分是根据安全标记估算，不等价于 proxycheck.io 的 provider 分数。
 
 ## 贡献
 

@@ -5,6 +5,7 @@ import {
   markFirstByte,
   trimHistory
 } from './metrics.js';
+import { classifyRiskLabel, defaultProxyFlags } from './ip-risk-record.js';
 
 export function applyInteractionEvent(history = [], event) {
   if (!event || !event.id) {
@@ -41,36 +42,69 @@ export function applyInteractionEvent(history = [], event) {
   return trimHistory(next);
 }
 
-export function buildIpRiskRecord(ipRecord, scamalyticsRecord = null) {
+export function buildIpRiskRecord(ipRecord, providerRecord = null, previousRecord = null) {
   if (!ipRecord?.ip) {
     return {
       ip: null,
       checkedAt: ipRecord?.checkedAt ?? Date.now(),
-      source: ipRecord?.source ?? null,
+      source: null,
+      ipSource: ipRecord?.source ?? null,
+      riskScore: null,
+      riskScoreKind: null,
       fraudScore: null,
       riskLabel: null,
       ispName: null,
       organizationName: null,
       geoLocation: null,
-      proxyFlags: { proxy: false, vpn: false, tor: false },
+      proxyFlags: defaultProxyFlags(),
       lookupUrl: null,
+      providerError: null,
       errorKind: ipRecord?.errorKind ?? 'ip_lookup_failed'
     };
   }
 
+  if (shouldKeepPreviousRecord(ipRecord, providerRecord, previousRecord)) {
+    return {
+      ...previousRecord,
+      checkedAt: providerRecord.checkedAt ?? ipRecord.checkedAt,
+      ipSource: ipRecord.source ?? previousRecord.ipSource ?? null,
+      providerError: providerRecord.providerError ?? null,
+      errorKind: providerRecord.errorKind
+    };
+  }
+
+  const riskScore = providerRecord?.riskScore ?? providerRecord?.fraudScore ?? null;
+  const fraudScore = providerRecord?.fraudScore ?? riskScore;
+
   return {
     ip: ipRecord.ip,
-    checkedAt: scamalyticsRecord?.checkedAt ?? ipRecord.checkedAt,
-    source: ipRecord.source,
-    fraudScore: scamalyticsRecord?.fraudScore ?? null,
-    riskLabel: scamalyticsRecord?.riskLabel ?? null,
-    ispName: scamalyticsRecord?.ispName ?? null,
-    organizationName: scamalyticsRecord?.organizationName ?? null,
-    geoLocation: scamalyticsRecord?.geoLocation ?? null,
-    proxyFlags: scamalyticsRecord?.proxyFlags ?? { proxy: false, vpn: false, tor: false },
-    lookupUrl: scamalyticsRecord?.lookupUrl ?? null,
-    errorKind: scamalyticsRecord?.errorKind ?? ipRecord.errorKind ?? null
+    checkedAt: providerRecord?.checkedAt ?? ipRecord.checkedAt,
+    source: providerRecord?.source ?? ipRecord.source ?? null,
+    ipSource: ipRecord.source ?? null,
+    riskScore,
+    riskScoreKind: providerRecord?.riskScoreKind ?? (riskScore === null ? null : 'provider'),
+    fraudScore,
+    riskLabel: providerRecord?.riskLabel ?? classifyRiskLabel(riskScore),
+    ispName: providerRecord?.ispName ?? null,
+    organizationName: providerRecord?.organizationName ?? null,
+    geoLocation: providerRecord?.geoLocation ?? null,
+    proxyFlags: {
+      ...defaultProxyFlags(),
+      ...(providerRecord?.proxyFlags ?? {})
+    },
+    lookupUrl: providerRecord?.lookupUrl ?? null,
+    providerError: providerRecord?.providerError ?? null,
+    errorKind: providerRecord?.errorKind ?? ipRecord.errorKind ?? null
   };
+}
+
+function shouldKeepPreviousRecord(ipRecord, providerRecord, previousRecord) {
+  return Boolean(
+    ipRecord?.ip &&
+      providerRecord?.providerError?.kind === 'rate_limited' &&
+      previousRecord?.ip === ipRecord.ip &&
+      Number.isFinite(previousRecord.riskScore)
+  );
 }
 
 function normalizeTransport(value) {

@@ -59,6 +59,7 @@
       }
       .metric,
       .risk,
+      .settings,
       .history {
         border: 1px solid #deded7;
         border-radius: 8px;
@@ -120,6 +121,32 @@
       .risk .wide {
         grid-column: span 2;
       }
+      .settings {
+        display: grid;
+        gap: 8px;
+        border: 1px solid #deded7;
+        border-radius: 8px;
+        padding: 10px;
+        background: #ffffff;
+      }
+      .settings-row {
+        display: flex;
+        gap: 8px;
+      }
+      input {
+        min-width: 0;
+        flex: 1;
+        border: 1px solid #c9c9bf;
+        border-radius: 6px;
+        padding: 7px 8px;
+        color: #161a1d;
+        background: #ffffff;
+        font: inherit;
+      }
+      .hint {
+        color: #61645c;
+        font-size: 11px;
+      }
       .history {
         overflow: hidden;
       }
@@ -164,6 +191,7 @@
         button,
         .metric,
         .risk,
+        .settings,
         .history {
           color: #f4f4ee;
           background: #202428;
@@ -173,6 +201,7 @@
           border-color: #777d72;
         }
         .label,
+        .hint,
         .history-header,
         .empty {
           color: #a6aaa0;
@@ -213,18 +242,18 @@
         </div>
       </section>
       <section class="risk" aria-label="IP 风险">
-        <div class="wide">
+        <div>
           <div class="label">公网 IP</div>
           <div class="value" id="ip">--</div>
         </div>
-        <div class="wide">
+        <div>
           <div class="label">位置</div>
           <div class="value" id="geo-location">--</div>
         </div>
         <div>
-          <div class="label">欺诈评分</div>
+          <div class="label">IP 风险分</div>
           <div class="value value-with-indicator">
-            <span class="risk-icon indicator-gray" id="fraud-icon" title="Scamalytics 欺诈评分暂不可用">?</span>
+            <span class="risk-icon indicator-gray" id="fraud-icon" title="IP 风险分暂不可用">?</span>
             <span id="score">--</span>
           </div>
         </div>
@@ -239,6 +268,17 @@
         <div>
           <div class="label">代理/VPN/Tor</div>
           <div class="value" id="flags">--</div>
+        </div>
+      </section>
+      <section class="settings" aria-label="IP 风险数据源设置">
+        <div>
+          <div class="label">proxycheck.io API key</div>
+          <div class="hint" id="proxycheck-key-status">未保存，可留空使用匿名免费额度</div>
+        </div>
+        <div class="settings-row">
+          <input id="proxycheck-key" type="password" autocomplete="off" placeholder="可选：粘贴你的免费 key">
+          <button type="button" id="save-key">保存</button>
+          <button type="button" id="clear-key">清除</button>
         </div>
       </section>
       <section class="history" aria-label="最近记录">
